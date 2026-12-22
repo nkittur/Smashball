@@ -63,3 +63,7 @@ test('every analogy has four different answers and no repeats', () => {
   for (const a of ANALOGIES) { assert.equal(a.length, 7, a.join()); assert.equal(new Set(a.slice(3)).size, 4, a.join()); assert.ok(a.every(w => w.trim() === w && w)); }
   assert.equal(new Set(ANALOGIES.map(a => a.slice(0, 4).join())).size, ANALOGIES.length);
 });
+test('the meatball never sits still', () => {
+  const G = { W: 360, H: 600, t: 0, score: 0, add() {}, pop() {}, beep() {} }, m = GAMES.punching.make(G); let far = 0, x = m.s.x, y = m.s.y;
+  for (let f = 1; f <= 600; f++) { G.t += D; m.update(D); if (f % 60 === 0) { far = Math.hypot(m.s.x - x, m.s.y - y); x = m.s.x; y = m.s.y; } if (f % 30 === 0) { const a = [m.s.x, m.s.y]; m.down(...a); m.update(D); assert.ok(Math.hypot(m.s.x - a[0], m.s.y - a[1]) > 5); } assert.ok(m.s.x >= m.s.r - 1 && m.s.x <= 361 - m.s.r && m.s.y >= 56 && m.s.y <= 600); }
+});

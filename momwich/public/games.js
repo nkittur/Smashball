@@ -72,9 +72,13 @@ const access = G => {
 };
 
 const punching = G => {
-  const s = { x: G.W / 2, y: G.H * .45, r: 78 }; let sq = 0, tx = s.x, ty = s.y, n = 0;
-  return { s, update(dt) { sq = Math.max(0, sq - dt * 8); s.x += (tx - s.x) * dt * 9; s.y += (ty - s.y) * dt * 9; s.r = 78 - Math.min(26, G.t * 2.6); },
-    down(x, y) { if (dist(x, y, s.x, s.y) > s.r + 12) return G.beep(90, .1); n++; sq = 1; G.add(1, x, y - 30); G.beep(150 + n, .1, 'triangle', 0, 50, .3); if (n % 6 === 0) { tx = R(90, G.W - 90); ty = R(G.H * .25, G.H * .7); } },
+  const s = { x: G.W / 2, y: G.H * .45, r: 70, vx: 150, vy: -110 }; let sq = 0, n = 0;
+  // Always on the move: it cruises, speeds up with the clock, and every punch sends it flying off the walls.
+  return { s, update(dt) {
+      sq = Math.max(0, sq - dt * 8); s.r = 70 - Math.min(22, G.t * 2.2); const v = Math.hypot(s.vx, s.vy) || 1, cruise = 170 + G.t * 14, k = 1 + (cruise / v - 1) * Math.min(1, dt * 3.5); s.vx *= k; s.vy *= k; s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.x < s.r) { s.x = s.r; s.vx = Math.abs(s.vx); } if (s.x > G.W - s.r) { s.x = G.W - s.r; s.vx = -Math.abs(s.vx); } if (s.y < s.r + 56) { s.y = s.r + 56; s.vy = Math.abs(s.vy); } if (s.y > G.H - s.r - 10) { s.y = G.H - s.r - 10; s.vy = -Math.abs(s.vy); }
+    },
+    down(x, y) { if (dist(x, y, s.x, s.y) > s.r + 14) return G.beep(90, .1); n++; sq = 1; G.add(1, x, y - 30); G.beep(150 + n, .1, 'triangle', 0, 50, .3); const a = Math.atan2(s.y - y, s.x - x) + R(-.9, .9); s.vx = Math.cos(a) * 620; s.vy = Math.sin(a) * 620; },
     draw(g) { g.save(); g.translate(s.x, s.y); g.rotate(Math.sin(n) * .3); g.scale(1 + sq * .22, 1 - sq * .28); dot(g, 0, 0, s.r, '#8a4a26', INK, 5); g.fillStyle = '#b56d42'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(Math.cos(i * 2.4) * s.r * .6, Math.sin(i * 2.4) * s.r * .6 * (i % 2 ? .6 : 1), 7, 0, TAU); g.fill(); } g.fillStyle = CREAM; g.strokeStyle = INK; g.lineWidth = 5; if (sq > .2) { g.beginPath(); g.moveTo(-34, -20); g.lineTo(-16, -8); g.lineTo(-34, 4); g.moveTo(34, -20); g.lineTo(16, -8); g.lineTo(34, 4); g.stroke(); } else { dot(g, -22, -8, 7, INK, null); dot(g, 22, -8, 7, INK, null); } g.beginPath(); g.arc(0, 32, 14, Math.PI, 0); g.stroke(); g.restore(); } };
 };
 
@@ -293,7 +297,7 @@ export const GAMES = {
   bowels: { make: bowels, how: 'Drag left and right to steer the sandwich through. Do not touch the walls.' },
   cowboy: { make: cowboy, secs: 30, how: 'Tap ahead of a runaway sandwich to throw the lasso. Farther rows pay more. Gold pays 8.' },
   access: { make: access, secs: 30, how: 'Is the sandwich really from there? Tap LEGIT or FAKE. Wrong answers cost a point.' },
-  punching: { make: punching, secs: 10, how: 'Ten seconds, one meatball. Hit it as many times as you can. It moves.' },
+  punching: { make: punching, secs: 10, how: 'Ten seconds, one meatball. Every punch sends it flying, so chase it down and hit it again.' },
   swapna: { make: swapna, how: 'You are Swapna, a guest of a guest. You know nobody, and the centerpiece is full of little rocks. Pull back, aim, let go. Guests pay 10 or 25, the cake 50, and the tiny bride and groom in the back 100 each. One rock can hit several people for a combo.' },
   sauna: { make: sauna, secs: 30, how: 'Hold to throw water on the rocks, let go to cool off. Keep the needle in the green.' },
   gin: { make: gin, how: 'Hold to pour, let go at the dotted line. Five glasses, 100 points each.' },
