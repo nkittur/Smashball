@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MOMWICH: the sandwich showdown</title>
+<meta name="description" content="Rate the sandwich. Rate your mom. Crown a winner.">
+<meta property="og:title" content="MOMWICH">
+<meta property="og:description" content="Rate the sandwich. Rate your mom. Crown a winner.">
+<meta property="og:image" content="https://momwich.vercel.app/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f7b801">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="preload" href="/fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="hero">
+  <button id="open-sign" class="open-sign" aria-label="Open sign">OPEN</button>
+  <button id="sound" class="sound" aria-pressed="true">Sound on</button>
+  <div class="stack">
+    <button id="olive" class="olive" aria-label="Olive on a toothpick"><svg viewBox="0 0 40 90"><path d="M20 4v84" stroke="#b98243" stroke-width="4" stroke-linecap="round"/><ellipse cx="20" cy="30" rx="17" ry="20" fill="#6f9a37" stroke="#2a1a12" stroke-width="3"/><circle cx="20" cy="17" r="6" fill="#d7261e"/><path d="M10 26q-2 8 3 14" stroke="#b6d47c" stroke-width="3" fill="none" stroke-linecap="round"/></svg></button>
+    <div class="bun top" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <svg class="lettuce" viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H400V10q-12.5 14-25 0q-12.5 24-25 0q-12.5 14-25 0q-12.5 24-25 0q-12.5 14-25 0q-12.5 24-25 0q-12.5 14-25 0q-12.5 24-25 0q-12.5 14-25 0q-12.5 24-25 0q-12.5 14-25 0q-12.5 24-25 0q-12.5 14-25 0q-12.5 24-25 0q-12.5 14-25 0q-12.5 24-25 0z" fill="#6f9a37"/></svg>
+    <h1><button id="logo">MOMWICH</button></h1>
+    <div class="cheese" aria-hidden="true"></div>
+    <div class="bun bottom" aria-hidden="true"></div>
+  </div>
+  <p class="tag">Rate the sandwich. Rate your mom.</p>
+</header>
+<main id="main"><p class="loading">Slicing the bread…</p></main>
+<footer>
+  <div class="checker" aria-hidden="true"></div>
+  <div class="trinkets">
+    <button id="info" aria-label="Info" class="info">i</button>
+    <button id="meatball" aria-label="Meatball" class="meatball"></button>
+    <span id="stars" class="stars"></span>
+    <button id="moon" aria-label="Moon" class="moon"></button>
+  </div>
+  <button id="host" class="linkish">Host controls</button>
+</footer>
+<nav class="bar" id="bar">
+  <button id="add" class="btn red">Add a sandwich</button>
+  <button id="share" class="btn">Share</button>
+  <button id="secret" class="btn">Eggs <b id="eggcount">0/14</b></button>
+</nav>
+<dialog id="dlg"></dialog>
+<div id="stage" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

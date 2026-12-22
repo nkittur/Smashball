@@ -1,0 +1,229 @@
+import { esc, sandwichArt } from './art.js';
+import { beep, tune, fanfare, drumroll, confetti, soundOn, setSound } from './fx.js';
+import { EGGS, KEYS, found, hatch, hatchOnce, matchEgg, setOnFind, closeEgg, sneakRaisins, WIENER } from './eggs.js';
+
+const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg');
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
+const me = localStorage.mwDevice ||= uuid();
+
+const RUBRICS = [
+  { k: 'looks', name: 'Looks', award: 'Best Looking', say: ['Crime scene', 'Gas station, 3 a.m.', 'Packed by a raccoon', 'Seen worse', 'It’s a sandwich', 'Kinda cute', 'Would photograph', 'Turning heads', 'Centerfold', 'Hang it in the Louvre'] },
+  { k: 'taste', name: 'Tastiness', award: 'Tastiest', say: ['Spit it out', 'Tastes like the bag', 'Needs everything', 'Fine if starving', 'Edible', 'Solid lunch', 'Went back for more', 'Eyes closed, humming', 'Told a stranger about it', 'I saw God, he was chewing'] },
+  { k: 'build', name: 'Structural integrity', award: 'Best Built', say: ['It’s on my shirt', 'Basically a salad', 'Two-napkin collapse', 'Leaks out the back', 'Holding, barely', 'Up to code', 'Sturdy', 'Load-bearing', 'Survives a backpack', 'Could cross a river on it'] },
+  { k: 'nerve', name: 'Nerve', award: 'Most Nerve', say: ['Ham. Bread. Goodbye.', 'Beige', 'Played it safe', 'One surprise', 'A little spicy', 'Okay, chef', 'Didn’t expect that', 'Who raised you?', 'Should be illegal', 'Call the authorities'] },
+  { k: 'mom', name: 'How tasty is your mom?', award: 'Tastiest Mom', say: ['Ask your dad', 'She packed raisins', 'Cuts it the wrong way', 'Forgot the mayo', 'She tried', 'Good crust', 'Well seasoned', 'Secret family recipe', 'Chef’s kiss', 'Call her. Right now.'] },
+];
+const FEUD = { feud: 'Started the Most Fights', eggs: 'Egg Goblin' };
+const awardName = k => FEUD[k] || RUBRICS.find(r => r.k === k).award;
+let S = null, raw = '', step = -1, showing = null, timers = [];
+
+/* ---------- talking to the kitchen ---------- */
+async function api(action, body) {
+  let r;
+  try {
+    r = await fetch(`/api/${action}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': me }, body: JSON.stringify(body) } : { headers: { 'X-Device': me } });
+  } catch { throw new Error('No signal in the kitchen. Check your connection.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something burned. Try again.');
+  accept(body ? j.state : j);
+  return j;
+}
+function accept(st) {
+  const s = JSON.stringify(st); if (s === raw) return;
+  const was = S; raw = s; S = st;
+  if (st.phase === 'open') { localStorage.removeItem('mwSeen'); step = -1; stopShow(); }
+  else if (was?.phase === 'open' && dlg.open && dlg.dataset.kind !== 'host') { dlg.close(); toast('Judging is closed. Envelope time!'); }
+  render();
+}
+let seq = 0;
+async function poll() {
+  const n = ++seq;
+  if (!document.hidden) try { await api('state'); } catch (e) { if (!S) main.innerHTML = `<p class="loading">${esc(e.message)}</p>`; }
+  if (n === seq) setTimeout(() => n === seq && poll(), 6000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+let toastT;
+function toast(t) { const e = $('#toast'); if (dlg.open) dlg.append(e); else document.body.append(e); e.textContent = t; requestAnimationFrame(() => e.classList.add('on')); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3200); }
+
+/* ---------- the deli case ---------- */
+const pic = (s, cls = 'pic') => s.photo_id ? `<img class="${cls}" src="/api/photo?id=${s.photo_id}" alt="${esc(s.name)}" loading="lazy">` : sandwichArt(s, cls);
+const avg = m => RUBRICS.reduce((a, r) => a + m[r.k], 0) / RUBRICS.length;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const byId = id => S.sandwiches.find(s => s.id === id);
+
+function render() {
+  const open = S.phase === 'open';
+  $('#open-sign').textContent = open ? 'OPEN' : 'CLOSED'; $('#open-sign').classList.toggle('closed', !open);
+  $('#add').hidden = !open;
+  if (!open) return renderShow();
+  if (!S.sandwiches.length) {
+    main.innerHTML = `<div class="empty">${sandwichArt({ name: 'ham cheese lettuce tomato' }, '').replace(/style="background:[^"]*"/, '')}<h2>The deli case is empty</h2><p>Somebody has to go first. Snap a photo, name your sandwich, and dare people to judge it.</p><button class="btn red" data-add>Add the first sandwich</button></div>`;
+    return;
+  }
+  const done = Object.keys(S.mine).length;
+  main.innerHTML = `<div class="status"><span>${plural(S.sandwiches.length, 'sandwich').replace('sandwichs', 'sandwiches')}, ${plural(S.judges, 'judge')}</span><span>You’ve judged ${done} of ${S.sandwiches.length}. Scores stay secret until the end.</span></div><div class="grid">${S.sandwiches.map(s => {
+    const m = S.mine[s.id];
+    return `<article class="ticket">${pic(s)}<span class="no">No. ${s.no}</span><div class="body"><h3>${esc(s.name)}</h3><p class="by">by ${esc(s.maker)}</p>${s.contents ? `<p class="contents">${esc(s.contents)}</p>` : ''}<div class="foot"><span class="${m ? 'mine' : ''}">${m ? `You gave it ${avg(m).toFixed(1)}` : s.votes ? plural(s.votes, 'vote') + ' in' : 'No votes yet'}</span><button class="btn ${m ? '' : 'red'}" data-rate="${s.id}" aria-label="${m ? 'Change your score for' : 'Judge'} ${esc(s.name)}">${m ? 'Change' : 'Judge it'}</button></div></div></article>`;
+  }).join('')}</div>`;
+}
+main.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.rate) rateSheet(byId(b.dataset.rate));
+  else if ('add' in b.dataset) addSheet();
+  else if ('next' in b.dataset) advance();
+  else if ('skip' in b.dataset) finale();
+  else if ('replay' in b.dataset) { step = -1; showing = null; localStorage.removeItem('mwSeen'); render(); scrollTo({ top: 0 }); }
+});
+
+/* ---------- sheets ---------- */
+function sheet(kind, html) {
+  if (dlg.contains($('#toast'))) document.body.append($('#toast')); // don't wipe it with the old sheet
+  dlg.dataset.kind = kind; dlg.innerHTML = `<div class="sheet"><button class="x" data-close>Close</button>${html}</div>`;
+  if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+}
+dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+// 'close' fires late, after a new egg may have opened on the page, so only end eggs that live inside the sheet.
+dlg.addEventListener('close', () => { if (dlg.contains($('#stage'))) closeEgg(); if (dlg.contains($('#toast'))) document.body.append($('#toast')); });
+dlg.addEventListener('cancel', e => { if (!$('#stage').hidden) { e.preventDefault(); closeEgg(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.open) closeEgg(); });
+async function busy(btn, fn) { btn.disabled = true; try { await fn(); } catch (e) { toast(e.message); beep(140, .3, 'sawtooth', 0, 80); } finally { btn.disabled = false; } }
+
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    for (let max = 1200, q = .82; max > 300; max *= .75, q -= .06) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, img.naturalWidth * k); c.height = Math.max(1, img.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      const d = c.toDataURL('image/jpeg', q); if (d.length < 600000) return d;
+    }
+    throw 0;
+  } catch { throw new Error('Couldn’t read that photo. Try a different one.'); } finally { URL.revokeObjectURL(url); }
+}
+function addSheet() {
+  let photo = null;
+  sheet('add', `<h2>Add a sandwich</h2><form style="display:grid;gap:16px">
+    <div class="photo"><span><b>Take or choose a photo</b><br>Skip it and we’ll draw your sandwich</span><input type="file" accept="image/*" aria-label="Sandwich photo"></div>
+    <label>Sandwich name<input type="text" name="name" maxlength="60" required autocomplete="off" placeholder="The Widowmaker"></label>
+    <label>Made by<input type="text" name="maker" maxlength="40" required value="${esc(localStorage.mwName || '')}" placeholder="Your name"></label>
+    <label>What’s in it? (optional)<textarea name="contents" maxlength="240" placeholder="Pastrami, swiss, pickles, regret"></textarea></label>
+    <button class="btn red">Put it in the case</button></form>`);
+  const f = dlg.querySelector('form'), box = f.querySelector('.photo'), btn = f.querySelector('.btn');
+  box.querySelector('input').onchange = e => { const file = e.target.files[0]; if (file) busy(btn, async () => { photo = await shrink(file); box.querySelector('span,img').outerHTML = `<img src="${photo}" alt="Your photo">`; }); };
+  f.onsubmit = e => { e.preventDefault(); busy(btn, async () => {
+    const d = Object.fromEntries(new FormData(f)); await api('add', { name: d.name, maker: d.maker, contents: d.contents, photo });
+    localStorage.mwName ||= d.maker.trim(); dlg.close(); tune([523, 659, 784]); toast(`${d.name.trim()} is in the case.`);
+    const k = matchEgg(`${d.name} ${d.contents}`, ['cowboy', 'access', 'wiener', 'raisins']); if (k) hatchOnce(k);
+  }); };
+}
+function rateSheet(s) {
+  if (!s) return;
+  const m = S.mine[s.id] || Object.fromEntries(RUBRICS.map(r => [r.k, 5]));
+  sheet('rate', `<h2>${esc(s.name)}</h2><p class="by" style="margin-top:-10px">by ${esc(s.maker)}</p><form style="display:grid;gap:14px">
+    ${RUBRICS.map(r => `<div class="rub"><b id="l-${r.k}">${r.name}</b><output></output><input type="range" min="1" max="10" step="1" name="${r.k}" value="${m[r.k]}" aria-labelledby="l-${r.k}"><span class="say"></span></div>`).join('')}
+    <div class="total"><span>Your score<br><button type="button" class="linkish" data-math style="padding:6px 0">Show me the math</button></span><strong></strong></div>
+    <button class="btn red">Lock it in</button>
+    ${s.own ? '<button type="button" class="linkish" data-pull>Pull this sandwich from the contest</button>' : ''}</form>`);
+  const f = dlg.querySelector('form'), scores = () => Object.fromEntries(RUBRICS.map(r => [r.k, +f.elements[r.k].value]));
+  const paint = () => { const v = scores(); for (const r of RUBRICS) { const i = f.elements[r.k], n = v[r.k], d = i.closest('.rub'); i.style.setProperty('--p', `${(n - 1) / 9 * 100}%`); i.setAttribute('aria-valuetext', `${n}: ${r.say[n - 1]}`); d.querySelector('output').textContent = n; d.querySelector('.say').textContent = r.say[n - 1]; } f.querySelector('strong').textContent = avg(v).toFixed(1); };
+  f.oninput = e => { paint(); beep(180 + e.target.value * 60, .05, 'triangle'); }; paint();
+  f.querySelector('[data-math]').onclick = () => hatch('engines', { scores: Object.values(scores()) });
+  const pull = f.querySelector('[data-pull]');
+  if (pull) pull.onclick = () => { if (confirm(`Pull ${s.name}? Its votes go too.`)) busy(pull, async () => { await api('remove', { id: s.id }); dlg.close(); toast('Pulled. We never speak of it.'); }); };
+  f.onsubmit = e => { e.preventDefault(); busy(f.querySelector('.btn.red'), async () => {
+    const v = scores(), all = Object.values(v); await api('rate', { id: s.id, scores: v }); dlg.close(); tune([440, 660], .08); toast('Locked in.');
+    if (all.every(n => n === 1)) return hatchOnce('subzero'); if (all.every(n => n === 10)) return hatchOnce('sauna');
+    if (v.build === 1 && hatchOnce('klinke')) return;
+    const k = matchEgg(`${s.name} ${s.contents}`, ['cowboy', 'access']); if (k) hatchOnce(k);
+  }); };
+}
+function shareSheet() {
+  const url = location.origin;
+  sheet('share', `<h2>Get people in here</h2><p>Scan it, or type it in. No account, no app store.</p><img class="qr" src="/qr.svg" alt="QR code for momwich.vercel.app"><p class="url">${esc(location.host)}</p><div class="row"><button class="btn red" data-send>${navigator.share ? 'Send the link' : 'Copy the link'}</button></div>`);
+  dlg.querySelector('[data-send]').onclick = async () => {
+    try { if (navigator.share) await navigator.share({ title: 'MOMWICH', text: 'Come judge my sandwich. And your mom.', url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') toast(`Copy this: ${url}`); }
+  };
+}
+function eggSheet() {
+  const have = found();
+  sheet('eggs', `<h2>The secret menu</h2><p>${have.length === KEYS.length ? 'All 14 found. You absolute goblin.' : `${have.length} of 14 found. Follow a hint, or order something off-menu if you know its name.`}</p>
+    <form class="row" data-order><input type="text" name="w" aria-label="Order off-menu" placeholder="Order off-menu" autocomplete="off" style="flex:1 1 180px"><button class="btn red">Order</button></form>
+    <form class="row" data-name><input type="text" name="n" maxlength="40" aria-label="Your name for the Egg Goblin award" placeholder="Your name, for the Egg Goblin award" value="${esc(localStorage.mwName || '')}" style="flex:1 1 180px"><button class="btn">Save name</button></form>
+    <ul class="eggs">${KEYS.map(k => have.includes(k) ? `<li><b>${EGGS[k].name}</b><button class="linkish" data-egg="${k}">Again</button></li>` : `<li>${EGGS[k].hint}</li>`).join('')}</ul>`);
+  dlg.querySelector('[data-order]').onsubmit = e => { e.preventDefault(); const k = matchEgg(e.target.w.value); if (k) { hatch(k); } else toast('We’re out of that.'); };
+  dlg.querySelector('[data-name]').onsubmit = e => { e.preventDefault(); const n = e.target.n.value.trim(); if (!n) return toast('What should we call you?'); localStorage.mwName = n; busy(e.submitter || e.target.lastElementChild, async () => { await api('player', { name: n, eggs: found().length }); toast('You’re in the running for Egg Goblin.'); }); };
+  dlg.querySelectorAll('[data-egg]').forEach(b => { b.onclick = () => hatch(b.dataset.egg); });
+}
+function hostSheet() {
+  const pin = sessionStorage.mwPin;
+  if (!pin) {
+    sheet('host', `<h2>Host controls</h2><p>The host ends the judging and crowns the winners.</p><form style="display:grid;gap:14px"><label>Host code<input type="text" name="pin" required autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="btn red">Let me in</button></form>`);
+    dlg.querySelector('form').onsubmit = e => { e.preventDefault(); const p = e.target.pin.value; busy(e.target.querySelector('.btn'), async () => { await api('host', { pin: p, do: 'check' }); sessionStorage.mwPin = p; hostSheet(); }); };
+    return;
+  }
+  const open = S.phase === 'open';
+  sheet('host', `<h2>Host controls</h2><p>Round ${S.round}. ${open ? 'Judging is open.' : 'Judging is closed and the winners are out.'}</p>
+    ${open ? '<button class="btn red" data-do="close">End judging and crown the winners</button>' : '<button class="btn" data-do="reopen">Reopen judging</button>'}
+    <button class="btn" data-do="next">Start a new round</button>
+    ${S.sandwiches.length ? `<h3>Remove a sandwich</h3><ul class="eggs">${S.sandwiches.map(s => `<li>No. ${s.no}, ${esc(s.name)}<button class="linkish" data-rm="${s.id}">Remove</button></li>`).join('')}</ul>` : ''}`);
+  const ask = { close: 'End judging for everyone and start the ceremony?', reopen: 'Reopen judging? Results hide again.', next: 'Start a new round with an empty deli case? This round’s sandwiches and results will no longer show in the app.' };
+  dlg.querySelectorAll('[data-do]').forEach(b => { b.onclick = () => { if (confirm(ask[b.dataset.do])) busy(b, async () => { await api('host', { pin, do: b.dataset.do }); dlg.close(); scrollTo({ top: 0 }); }); }; });
+  dlg.querySelectorAll('[data-rm]').forEach(b => { b.onclick = () => { const s = byId(b.dataset.rm); if (s && confirm(`Remove ${s.name}?`)) busy(b, async () => { await api('remove', { id: s.id, pin }); hostSheet(); }); }; });
+}
+
+/* ---------- the ceremony ---------- */
+function script() {
+  const { ranking, awards } = S.results, pod = ranking.filter(r => r.votes).slice(0, 3);
+  return [...awards.map(a => ({ title: awardName(a.key), award: a })), ...pod.map((r, i) => ({ title: ['Grand Champion Sandwich', 'Second place', 'Third place'][i], row: r, place: i + 1 })).reverse()];
+}
+const stopShow = () => { timers.forEach(clearTimeout); timers = []; showing = null; };
+const awardLine = a => a.key === 'eggs' ? `${a.value} of 14 eggs found` : a.key === 'feud' ? 'Nobody could agree on this one' : `${a.value.toFixed(1)} out of 10`;
+function renderShow() {
+  if (localStorage.mwSeen === String(S.round)) return board();
+  if (step >= 0) return; // mid-ceremony: don't let a refresh spoil the reveal
+  main.innerHTML = `<section class="show"><h2>The votes are in</h2><p>${plural(S.judges, 'judge')} tasted, squinted and thought about your mom.</p><button class="btn red" data-next>Open the envelope</button><button class="linkish" data-skip>Skip to the results</button></section>`;
+}
+function advance() {
+  if (showing === 'drum') return;
+  const list = script(); step++;
+  if (step >= list.length) return finale();
+  const it = list[step], champ = it.place === 1; showing = 'drum'; drumroll();
+  main.innerHTML = `<section class="show"><h2>${it.title}</h2><p class="drum">And it goes to…</p></section>`;
+  main.scrollIntoView({ block: 'start' });
+  timers.push(setTimeout(() => {
+    showing = 'card';
+    const s = byId(it.award?.id || it.row?.id), line = it.award ? awardLine(it.award) : `${it.row.overall.toFixed(1)} overall, ${plural(it.row.votes, 'vote')}`;
+    main.innerHTML = `<section class="show"><h2>${it.title}</h2><div class="winner ${champ ? 'champ' : ''}">${s ? pic(s) : ''}<div class="body"><h3>${esc(s ? s.name : it.award.person)}</h3>${s ? `<p class="by">by ${esc(s.maker)}</p>` : ''}<p class="score">${line}</p></div></div><button class="btn red" data-next>${step === list.length - 1 ? 'See the full results' : 'Next envelope'}</button></section>`;
+    main.scrollIntoView({ block: 'start' });
+    main.querySelector('[data-next]').focus({ preventScroll: true });
+    if (champ) { fanfare(); confetti(200); const w = document.createElement('div'); w.className = 'ride'; w.style.cssText = 'position:fixed;z-index:6;pointer-events:none;bottom:80px;animation-iteration-count:1;animation-fill-mode:forwards'; w.innerHTML = WIENER; document.body.append(w); setTimeout(() => w.remove(), 4600); }
+    else { tune([523, 659, 784, 1047], .1); confetti(35); }
+  }, champ ? 2600 : 1400));
+}
+function finale() { stopShow(); localStorage.mwSeen = S.round; step = -1; board(); scrollTo({ top: 0 }); }
+function board() {
+  const { ranking, awards } = S.results, top = ranking.filter(r => r.votes);
+  const block = i => { const r = top[i]; if (!r) return '<span></span>'; const s = byId(r.id); return `<div class="p${i + 1}">${pic(s)}<p>${esc(s.name)}<br>by ${esc(s.maker)}</p><span class="step">${i + 1}</span></div>`; };
+  main.innerHTML = `<h2 style="font-size:clamp(36px,9vw,64px);text-align:center">${top[0] ? `All hail ${esc(byId(top[0].id).name)}` : 'No votes, no winner'}</h2><div class="podium">${block(1)}${block(0)}${block(2)}</div>
+  <ul class="awards">${awards.map(a => { const s = byId(a.id); return `<li><b>${awardName(a.key)}</b><span>${esc(s ? `${s.name} by ${s.maker}` : a.person)}</span><span>${awardLine(a)}</span></li>`; }).join('')}</ul>
+  <div class="scroll"><table class="board"><thead><tr><th></th><th>Sandwich</th><th>Overall</th>${['Looks', 'Taste', 'Build', 'Nerve', 'Mom'].map(t => `<th>${t}</th>`).join('')}<th>Votes</th></tr></thead><tbody>${ranking.map((r, i) => { const s = byId(r.id); return `<tr><td>${r.votes ? i + 1 : ''}</td><td><b>${esc(s.name)}</b><br>${esc(s.maker)}</td><td><b>${r.votes ? r.overall.toFixed(1) : 'None'}</b></td>${RUBRICS.map(q => `<td>${r.votes ? r.avg[q.k].toFixed(1) : ''}</td>`).join('')}<td>${r.votes}</td></tr>`; }).join('')}</tbody></table></div>
+  <p style="text-align:center"><button class="btn" data-replay>Replay the ceremony</button></p>`;
+}
+
+/* ---------- buttons and trapdoors ---------- */
+$('#add').onclick = addSheet; $('#share').onclick = shareSheet; $('#secret').onclick = eggSheet;
+$('#host').onclick = () => S && hostSheet();
+const paintSound = () => { $('#sound').textContent = soundOn() ? 'Sound on' : 'Sound off'; $('#sound').setAttribute('aria-pressed', soundOn()); };
+$('#sound').onclick = () => { setSound(!soundOn()); paintSound(); beep(660); }; paintSound();
+const taps = (el, n, key) => { let c = 0, t; el.addEventListener('click', () => { clearTimeout(t); t = setTimeout(() => { c = 0; }, 2500); beep(260 + ++c * 70, .06); if (c >= n) { c = 0; hatch(key); } }); };
+taps($('#logo'), 5, 'wiener'); taps($('#open-sign'), 3, 'gin');
+$('#olive').onclick = () => hatch('golf'); $('#info').onclick = () => hatch('bowels'); $('#meatball').onclick = () => hatch('punching'); $('#moon').onclick = () => hatch('swapna');
+$('#stars').innerHTML = Array.from({ length: 7 }, (_, i) => `<button aria-label="Star ${i + 1}">★</button>`).join('');
+$('#stars').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.classList.add('lit'); const n = document.querySelectorAll('.lit').length; beep(500 + n * 80, .15, 'sine'); if (n === 7) { document.querySelectorAll('.lit').forEach(x => x.classList.remove('lit')); hatch('ursa'); } };
+const paintEggs = () => { const n = found().length; $('#eggcount').textContent = `${n}/14`; document.body.classList.toggle('golden', n === KEYS.length); };
+setOnFind(() => { paintEggs(); if (localStorage.mwName) fetch('/api/player', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': me }, body: JSON.stringify({ name: localStorage.mwName, eggs: found().length }) }).catch(() => {}); });
+paintEggs();
+let idle; const wake = () => { clearTimeout(idle); idle = setTimeout(() => { if (!document.hidden && !dlg.open && $('#stage').hidden && S?.phase === 'open') hatchOnce('swapna'); }, 60000); };
+['pointerdown', 'keydown', 'scroll'].forEach(t => addEventListener(t, wake, { passive: true })); wake();
+sneakRaisins(); poll();

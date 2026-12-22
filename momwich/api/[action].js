@@ -1,0 +1,129 @@
+import { timingSafeEqual, createHash } from 'node:crypto';
+import { RUBRICS, validScores, results } from '../lib.js';
+
+const URL_ = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_SANDWICHES = 150, MAX_PHOTO = 900_000;
+
+class Oops extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+async function db(path, { method = 'GET', body, prefer } = {}) {
+  const r = await fetch(`${URL_}/rest/v1/${path}`, {
+    method,
+    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', ...(prefer && { Prefer: prefer }) },
+    body: body && JSON.stringify(body),
+  });
+  const text = await r.text();
+  if (!r.ok) throw new Error(`db ${r.status}: ${text}`);
+  return text ? JSON.parse(text) : null;
+}
+
+const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+const sha = s => createHash('sha256').update(String(s)).digest();
+const isHost = pin => !!process.env.HOST_PIN && timingSafeEqual(sha(text(pin, 60).toLowerCase()), sha(process.env.HOST_PIN));
+const contest = async () => (await db('mw_state?id=eq.1'))[0];
+
+async function inThisRound(id) {
+  if (!UUID.test(id || '')) throw new Oops(400, 'That is not a sandwich.');
+  const [[s], st] = await Promise.all([db(`mw_sandwiches?id=eq.${id}&select=id,round,owner,photo_id`), contest()]);
+  if (!s || s.round !== st.round) throw new Oops(404, 'That sandwich is gone. Somebody ate it.');
+  return { s, st };
+}
+const mustBeOpen = st => { if (st.phase !== 'open') throw new Oops(409, 'Judging is closed. The crumbs have settled.'); };
+
+async function state(me) {
+  const st = await contest();
+  const sandwiches = await db(`mw_sandwiches?round=eq.${st.round}&order=created_at&select=id,name,maker,contents,photo_id,owner`);
+  const ratings = sandwiches.length
+    ? await db(`mw_ratings?select=sandwich_id,voter,${RUBRICS.join()},mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.round}&limit=10000`)
+    : [];
+  const mine = {}, votes = {};
+  for (const r of ratings) {
+    votes[r.sandwich_id] = (votes[r.sandwich_id] || 0) + 1;
+    if (me && r.voter === me) mine[r.sandwich_id] = Object.fromEntries(RUBRICS.map(k => [k, r[k]]));
+  }
+  const out = {
+    round: st.round, phase: st.phase, mine,
+    judges: new Set(ratings.map(r => r.voter)).size,
+    // Device ids are the only thing proving who you are, so they never leave the server.
+    sandwiches: sandwiches.map(({ owner, ...s }, i) => ({ ...s, no: i + 1, votes: votes[s.id] || 0, own: !!me && owner === me })),
+  };
+  // Scores stay secret until the host crowns a winner.
+  if (st.phase === 'closed') {
+    const voters = [...new Set(ratings.map(r => r.voter).concat(sandwiches.map(s => s.owner)))];
+    const players = (await db('mw_players?eggs=gt.0&order=eggs.desc&limit=500')).filter(p => voters.includes(p.voter));
+    out.results = results(sandwiches, ratings, players);
+  }
+  return out;
+}
+
+const actions = {
+  async add(b, me) {
+    const st = await contest(); mustBeOpen(st);
+    const name = text(b.name, 60), maker = text(b.maker, 40), contents = text(b.contents, 240);
+    if (!name || !maker) throw new Oops(400, 'A sandwich needs a name and a maker.');
+    const all = await db(`mw_sandwiches?round=eq.${st.round}&select=id`);
+    if (all.length >= MAX_SANDWICHES) throw new Oops(409, 'The deli case is full.');
+    let photo_id = null;
+    if (b.photo) {
+      const data = typeof b.photo === 'string' && b.photo.startsWith('data:image/jpeg;base64,') ? b.photo.slice(23) : '';
+      if (!data || data.length > MAX_PHOTO || !/^\/9j\/[A-Za-z0-9+/]+=*$/.test(data)) throw new Oops(400, 'That photo did not work. Try another one.');
+      [{ id: photo_id }] = await db('mw_photos?select=id', { method: 'POST', body: { data }, prefer: 'return=representation' });
+    }
+    const [s] = await db('mw_sandwiches?select=id', { method: 'POST', body: { round: st.round, name, maker, contents, photo_id, owner: me }, prefer: 'return=representation' });
+    return { id: s.id };
+  },
+  async rate(b, me) {
+    if (!validScores(b.scores)) throw new Oops(400, 'Every score needs to be 1 to 10.');
+    const { s, st } = await inThisRound(b.id); mustBeOpen(st);
+    const scores = Object.fromEntries(RUBRICS.map(k => [k, b.scores[k]]));
+    await db('mw_ratings?on_conflict=sandwich_id,voter', { method: 'POST', body: { sandwich_id: s.id, voter: me, ...scores, updated_at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=minimal' });
+  },
+  async remove(b, me) {
+    const { s, st } = await inThisRound(b.id);
+    if (!isHost(b.pin)) {
+      if (s.owner !== me) throw new Oops(403, 'Only its maker or the host can pull a sandwich.');
+      mustBeOpen(st);
+    }
+    await db(`mw_sandwiches?id=eq.${s.id}`, { method: 'DELETE' });
+    if (s.photo_id) await db(`mw_photos?id=eq.${s.photo_id}`, { method: 'DELETE' });
+  },
+  async player(b, me) {
+    const name = text(b.name, 40), eggs = Math.max(0, Math.min(14, Math.trunc(Number(b.eggs)) || 0));
+    if (!name) throw new Oops(400, 'What should we call you?');
+    await db('mw_players?on_conflict=voter', { method: 'POST', body: { voter: me, name, eggs }, prefer: 'resolution=merge-duplicates,return=minimal' });
+  },
+  async host(b) {
+    if (!isHost(b.pin)) { await new Promise(r => setTimeout(r, 800)); throw new Oops(403, 'Wrong host code.'); }
+    const st = await contest();
+    const patch = { check: null, close: { phase: 'closed' }, reopen: { phase: 'open' }, next: { phase: 'open', round: st.round + 1 } }[b.do];
+    if (patch === undefined) throw new Oops(400, 'Unknown host action.');
+    if (b.do === 'close' && !(await db(`mw_ratings?select=voter,mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.round}&limit=1`)).length)
+      throw new Oops(409, 'Nobody has rated anything yet.');
+    if (patch) await db('mw_state?id=eq.1', { method: 'PATCH', body: patch });
+  },
+};
+
+export default async function handler(req, res) {
+  try {
+    const { action } = req.query;
+    const id = String(req.headers['x-device'] || ''), me = UUID.test(id) ? id.toLowerCase() : null;
+    if (req.method === 'GET' && action === 'photo') {
+      if (!UUID.test(req.query.id || '')) throw new Oops(400, 'No such photo.');
+      const [p] = await db(`mw_photos?id=eq.${req.query.id}&select=data`);
+      if (!p) throw new Oops(404, 'No such photo.');
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
+      return res.status(200).send(Buffer.from(p.data, 'base64'));
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'GET' && action === 'state') return res.status(200).json(await state(me));
+    if (req.method !== 'POST' || !Object.hasOwn(actions, action)) throw new Oops(404, 'Nothing on the menu here.');
+    if (!me) throw new Oops(400, 'Missing device id.');
+    const out = await actions[action](req.body || {}, me);
+    return res.status(200).json({ ok: true, ...out, state: await state(me) });
+  } catch (e) {
+    if (!(e instanceof Oops)) console.error(e);
+    return res.status(e.status || 500).json({ error: e instanceof Oops ? e.message : 'The kitchen is on fire. Try again in a second.' });
+  }
+}

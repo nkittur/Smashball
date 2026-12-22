@@ -1,0 +1,49 @@
+create table if not exists mw_state (
+  id int primary key default 1 check (id = 1),
+  round int not null default 1,
+  phase text not null default 'open' check (phase in ('open','closed'))
+);
+insert into mw_state (id) values (1) on conflict do nothing;
+
+create table if not exists mw_photos (
+  id uuid primary key default gen_random_uuid(),
+  data text not null
+);
+
+create table if not exists mw_sandwiches (
+  id uuid primary key default gen_random_uuid(),
+  round int not null,
+  name text not null check (char_length(name) between 1 and 60),
+  maker text not null check (char_length(maker) between 1 and 40),
+  contents text not null default '' check (char_length(contents) <= 240),
+  photo_id uuid references mw_photos(id) on delete set null,
+  owner text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists mw_sandwiches_round on mw_sandwiches (round, created_at);
+
+create table if not exists mw_ratings (
+  sandwich_id uuid not null references mw_sandwiches(id) on delete cascade,
+  voter text not null,
+  looks int not null check (looks between 1 and 10),
+  taste int not null check (taste between 1 and 10),
+  build int not null check (build between 1 and 10),
+  nerve int not null check (nerve between 1 and 10),
+  mom int not null check (mom between 1 and 10),
+  updated_at timestamptz not null default now(),
+  primary key (sandwich_id, voter)
+);
+
+create table if not exists mw_players (
+  voter text primary key,
+  name text not null check (char_length(name) between 1 and 40),
+  eggs int not null default 0 check (eggs between 0 and 14)
+);
+
+-- Only the server (service role) may touch these. RLS on + no policies = locked.
+alter table mw_state enable row level security;
+alter table mw_photos enable row level security;
+alter table mw_sandwiches enable row level security;
+alter table mw_ratings enable row level security;
+alter table mw_players enable row level security;
+grant all on mw_state, mw_photos, mw_sandwiches, mw_ratings, mw_players to service_role;
