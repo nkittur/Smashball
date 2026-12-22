@@ -1,6 +1,6 @@
 import { esc, sandwichArt } from './art.js';
 import { beep, tune, fanfare, drumroll, confetti, soundOn, setSound } from './fx.js';
-import { EGGS, KEYS, found, hatch, hatchOnce, matchEgg, connect, boardRows, closeEgg, sneakRaisins, WIENER } from './eggs.js';
+import { EGGS, KEYS, found, hatch, hatchOnce, matchEgg, connect, boardRows, hintHtml, closeEgg, sneakRaisins, WIENER } from './eggs.js';
 
 const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg');
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
@@ -58,7 +58,7 @@ function render() {
   $('#add').hidden = !open;
   if (!open) return renderShow();
   if (!S.sandwiches.length) {
-    main.innerHTML = `<div class="empty">${sandwichArt({ name: 'ham cheese lettuce tomato' }, '').replace(/style="background:[^"]*"/, '')}<h2>The deli case is empty</h2><p>Somebody has to go first. Snap a photo, name your sandwich, and dare people to judge it.</p><button class="btn red" data-add>Add the first sandwich</button></div>`;
+    main.innerHTML = `<div class="empty"><h2>The deli case is empty</h2><p>Somebody has to go first. Snap a photo, name your sandwich, and dare people to judge it.</p><button class="btn red" data-add>Add the first sandwich</button></div>`;
     return;
   }
   const done = Object.keys(S.mine).length;
@@ -74,7 +74,7 @@ function renderArcade() {
   const order = [...KEYS].sort((a, b) => have.includes(b) - have.includes(a));
   $('#arcade').innerHTML = `<h2>High scores</h2><p>14 secret games are hidden around here. You’ve found ${have.length}. Best scores stay up from round to round.</p><div class="boards">
     <div class="hscard all"><h3>Overall champions</h3>${overall.length ? `<ol class="hs">${overall.map(p => `<li class="${p.me ? 'me' : ''}"><span>${esc(p.name)}</span><b>${p.points} pts</b></li>`).join('')}</ol><p class="fine">First place in a game is worth 10 points, second 9, down to 1 for tenth.</p>` : '<p class="hs-none">Nobody has played yet.</p>'}</div>
-    ${order.map(k => have.includes(k) ? `<div class="hscard"><h3>${EGGS[k].name}</h3>${boardRows(boards[k], 3)}<div class="foot"><span>${best[k] ? `Your best: ${best[k].toLocaleString('en-US')}` : ''}</span><button class="btn red" data-play="${k}" aria-label="Play ${EGGS[k].name}">Play</button></div></div>` : `<div class="hscard locked"><h3>Secret game</h3>${boardRows(boards[k], 3)}<p class="fine">Hint: ${EGGS[k].hint}</p></div>`).join('')}</div>`;
+    ${order.map(k => have.includes(k) ? `<div class="hscard"><h3>${EGGS[k].name}</h3>${boardRows(boards[k], 3)}<div class="foot"><span>${best[k] ? `Your best: ${best[k].toLocaleString('en-US')}` : ''}</span><button class="btn red" data-play="${k}" aria-label="Play ${EGGS[k].name}">Play</button></div></div>` : `<div class="hscard locked"><h3>Secret game</h3>${boardRows(boards[k], 3)}${hintHtml(k)}</div>`).join('')}</div>`;
 }
 $('#arcade').addEventListener('click', e => { const b = e.target.closest('[data-play]'); if (b) hatch(b.dataset.play); });
 main.addEventListener('click', e => {
@@ -160,8 +160,8 @@ function eggSheet() {
   const have = found();
   sheet('eggs', `<h2>Secret games</h2><p>${have.length === KEYS.length ? 'All 14 found. You absolute goblin.' : `${have.length} of 14 found. Follow a hint, or order something off-menu if you know its name.`}</p>
     <form class="row" data-order><input type="text" name="w" aria-label="Order off-menu" placeholder="Order off-menu" autocomplete="off" style="flex:1 1 180px"><button class="btn red">Order</button></form>
-    <form class="row" data-name><input type="text" name="n" maxlength="40" aria-label="Your name for the leaderboards" placeholder="Your name, for the leaderboards" value="${esc(localStorage.mwName || '')}" style="flex:1 1 180px"><button class="btn">Save name</button></form>
-    <ul class="eggs">${KEYS.map(k => have.includes(k) ? `<li><b>${EGGS[k].name}</b><button class="linkish" data-egg="${k}">Play</button></li>` : `<li>${EGGS[k].hint}</li>`).join('')}</ul>`);
+    <ul class="eggs">${KEYS.map(k => have.includes(k) ? `<li><b>${EGGS[k].name}</b><button class="linkish" data-egg="${k}">Play</button></li>` : `<li class="unfound">${hintHtml(k)}</li>`).join('')}</ul>
+    <form class="row" data-name><input type="text" name="n" maxlength="40" aria-label="Your name for the leaderboards" placeholder="Your name, for the leaderboards" value="${esc(localStorage.mwName || '')}" style="flex:1 1 180px"><button class="btn">Save name</button></form>`);
   dlg.querySelector('[data-order]').onsubmit = e => { e.preventDefault(); const k = matchEgg(e.target.w.value); if (k) { hatch(k); } else toast('We’re out of that.'); };
   dlg.querySelector('[data-name]').onsubmit = e => { e.preventDefault(); const n = e.target.n.value.trim(); if (!n) return toast('What should we call you?'); localStorage.mwName = n; busy(e.submitter || e.target.lastElementChild, async () => { await api('player', { name: n, eggs: found().length }); toast('You’re in the running for Egg Goblin.'); }); };
   dlg.querySelectorAll('[data-egg]').forEach(b => { b.onclick = () => hatch(b.dataset.egg); });

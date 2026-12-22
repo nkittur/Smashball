@@ -19,22 +19,23 @@ for (const [k, svg, w, h] of [['raisin', RAISIN, 120, 120], ['cowboy', COWBOY, 4
 }
 
 export const EGGS = {
-  raisins: { name: 'Raisin Sneaks', hint: 'Something wrinkly keeps peeking in from the edge. Poke it.', re: /raisin/, bg: '#2b1630' },
-  bowels: { name: 'Info Bowels', hint: 'For more information, look deep inside the i.', re: /bowel/, bg: '#5a1f2e' },
-  cowboy: { name: 'Peanut Butter Cowboy', hint: 'Serve or judge something nutty, partner.', re: /peanut|cowboy|\bpb/, bg: 'linear-gradient(#e2743a,#f3b562)' },
-  access: { name: 'Asian Access', hint: 'A bánh mì or a katsu sando gets you backstage.', re: /asian|b[aá]nh ?m[iì]|katsu|sando\b|vada pav|gua bao|roti john|inkigayo/, bg: '#3a2b63' },
-  punching: { name: 'Ball Punching', hint: 'That meatball at the bottom of the page is asking for it.', re: /ball|punch/, bg: '#a3201a' },
-  swapna: { name: 'Swapna', hint: 'Touch the moon, or do absolutely nothing for a while.', re: /swapna|wedding/, bg: 'linear-gradient(#3a1f4d,#8d4a6e 70%,#c9788a)' },
-  sauna: { name: 'Public Sauna', hint: 'Give a sandwich straight 10s. Is it hot in here?', re: /sauna/, bg: 'repeating-linear-gradient(90deg,#9a5d2b 0 58px,#7d4820 58px 62px)' },
-  gin: { name: 'Hot Gin', hint: 'Keep knocking on the OPEN sign.', re: /gin\b/, bg: '#173a3a' },
-  golf: { name: 'Top Golf', hint: 'The olive on the sign looks teed up.', re: /golf/, bg: '#a9cbe0' },
-  klinke: { name: 'Klinke Cleaners', hint: 'Give a 1 for structural integrity. Somebody has to clean that shirt.', re: /klinke|clean/, bg: '#a9cbe0' },
-  ursa: { name: 'Ursa Major', hint: 'Seven stars at the bottom of the page. Light them all.', re: /ursa|bear|dipper/, bg: 'linear-gradient(#070b24,#1d2a58)' },
-  engines: { name: 'Anal Engines', hint: 'While judging, ask to see the math.', re: /anal|engine/, bg: '#5b3a1c' },
-  wiener: { name: 'Oscar Mayer Wienermobile', hint: 'Honk the big MOMWICH sign. Five times.', re: /oscar|wiener|weiner|hot ?dog/, bg: '#6f9a37' },
-  subzero: { name: 'Subzero', hint: 'Give a sandwich straight 1s. That’s cold.', re: /sub ?-?zero|frozen|freez/, bg: 'linear-gradient(#2f7fa6,#8fd0e8)' },
+  raisins: { name: 'Raisin Sneaks', hint: 'Not everything on this page is a sandwich. Some of it is watching you.', nudge: 'A raisin peeks in from the side of the screen every so often. Tap it.', re: /raisin/, bg: '#2b1630' },
+  bowels: { name: 'Info Bowels', hint: 'Looking for information? It’s in there somewhere. Way in there.', nudge: 'At the bottom of the page, tap the circle with the letter i.', re: /bowel/, bg: '#5a1f2e' },
+  cowboy: { name: 'Peanut Butter Cowboy', hint: 'This town runs on one sticky ingredient, partner.', nudge: 'Add or judge a sandwich with peanut butter in it.', re: /peanut|cowboy|\bpb/, bg: 'linear-gradient(#e2743a,#f3b562)' },
+  access: { name: 'Asian Access', hint: 'Some sandwiches know people in Vietnam and Japan.', nudge: 'Add or judge a bánh mì or a katsu sando.', re: /asian|b[aá]nh ?m[iì]|katsu|sando\b|vada pav|gua bao|roti john|inkigayo/, bg: '#3a2b63' },
+  punching: { name: 'Ball Punching', hint: 'Somebody dropped their lunch down there, and it has a very punchable face.', nudge: 'At the bottom of the page, tap the meatball.', re: /ball|punch/, bg: '#a3201a' },
+  swapna: { name: 'Swapna', hint: 'After dark, a guest nobody invited is getting bored.', nudge: 'At the bottom of the page, tap the moon.', re: /swapna|wedding/, bg: 'linear-gradient(#3a1f4d,#8d4a6e 70%,#c9788a)' },
+  sauna: { name: 'Public Sauna', hint: 'Love a sandwich so completely that things get steamy.', nudge: 'Give one sandwich a 10 in every category.', re: /sauna/, bg: 'repeating-linear-gradient(90deg,#9a5d2b 0 58px,#7d4820 58px 62px)' },
+  gin: { name: 'Hot Gin', hint: 'The bar is open, but they’re slow to answer the door.', nudge: 'Tap the OPEN sign at the top three times, quickly.', re: /gin\b/, bg: '#173a3a' },
+  golf: { name: 'Top Golf', hint: 'Part of the big sandwich is already sitting on a tee.', nudge: 'Tap the olive at the top of the page.', re: /golf/, bg: '#a9cbe0' },
+  klinke: { name: 'Klinke Cleaners', hint: 'When a sandwich falls apart, your shirt pays for it.', nudge: 'Give a sandwich a 1 for structural integrity.', re: /klinke|clean/, bg: '#a9cbe0' },
+  ursa: { name: 'Ursa Major', hint: 'A big animal is hiding in the dark. Turn on the lights.', nudge: 'At the bottom of the page, tap all seven stars.', re: /ursa|bear|dipper/, bg: 'linear-gradient(#070b24,#1d2a58)' },
+  engines: { name: 'Anal Engines', hint: 'Good judges show their work.', nudge: 'While judging a sandwich, tap “Show me the math”.', re: /anal|engine/, bg: '#5b3a1c' },
+  wiener: { name: 'Oscar Mayer Wienermobile', hint: 'Something with a very big name also has a horn.', nudge: 'Tap the MOMWICH title five times, quickly.', re: /oscar|wiener|weiner|hot ?dog/, bg: '#6f9a37' },
+  subzero: { name: 'Subzero', hint: 'Be heartless. Not one kind word.', nudge: 'Give one sandwich a 1 in every category.', re: /sub ?-?zero|frozen|freez/, bg: 'linear-gradient(#2f7fa6,#8fd0e8)' },
 };
 export const KEYS = Object.keys(EGGS);
+export const hintHtml = k => `<p class="hint">${EGGS[k].hint}</p><details><summary>Bigger hint</summary><p>${EGGS[k].nudge}</p></details>`;
 const load = () => { try { return JSON.parse(localStorage.mwEggs || '[]').filter(k => EGGS[k]); } catch { return []; } };
 export const found = () => load();
 
