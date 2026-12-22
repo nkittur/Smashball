@@ -42,7 +42,13 @@ export const found = () => load();
 // The page plugs in: what to do on a new find, how to read the boards, how to save a score.
 let hooks = { onFind() {}, arcade: () => null, save: async () => {} }, cleanup = null, back = null;
 export const connect = h => { hooks = h; };
-export const boardRows = (rows, n = 10) => rows?.length ? `<ol class="hs">${rows.slice(0, n).map(r => `<li class="${r.me ? 'me' : ''}"><span>${esc(r.name)}</span><b>${r.score.toLocaleString('en-US')}</b></li>`).join('')}</ol>` : '<p class="hs-none">No scores yet. The crown is just sitting there.</p>';
+// The leader wears the crown. You always get a row: in your place, or under the list if you're further down or haven't played.
+const row = (r, val, cls, tag) => `<li class="${cls}"><span>${esc(r.name)}${tag ? ' <em>You</em>' : ''}</span><b>${val}</b></li>`;
+export function boardRows(rows = [], n = 10, you, fmt = r => r.score.toLocaleString('en-US')) {
+  const top = rows.slice(0, n), at = rows.findIndex(r => r.me), below = you !== undefined && (at < 0 || at >= n);
+  if (!top.length && !you) return '<p class="hs-none">No scores yet. The crown is just sitting there.</p>';
+  return `<ol class="hs">${top.map((r, i) => row(r, fmt(r), `${i ? '' : 'first'} ${r.me ? 'me' : ''}`, r.me)).join('')}${below ? `<li class="me apart${at < 0 ? ' unranked' : ''}"${at < 0 ? '' : ` data-n="${at + 1}"`}><span><em>You</em></span><b>${you ? fmt({ score: you, points: you }) : 'No score yet'}</b></li>` : ''}</ol>`;
+}
 
 export function closeEgg() {
   const st = $('#stage'); if (st.hidden) return;
@@ -77,7 +83,7 @@ export function hatch(key, ctx) {
     m.update(dt); for (const p of pops) p.t += dt * 1.3; pops = pops.filter(p => p.t < 1); if (dead) return; paint(); if (playing) raf = requestAnimationFrame(frame);
   };
   const start = () => { ready(); hud.firstChild.textContent = '0'; hud.children[1].textContent = ''; panel.hidden = true; hud.hidden = false; playing = true; last = performance.now(); beep(660, .12); raf = requestAnimationFrame(frame); document.activeElement?.blur?.(); };
-  const board = () => `<h3>High scores</h3>${boardRows(hooks.arcade()?.boards[key])}`;
+  const board = () => `<h3>High scores</h3>${boardRows(hooks.arcade()?.boards[key], 10, hooks.arcade()?.best[key] || 0)}`;
   const actions = again => `<div class="row"><button class="btn red play">${again}</button><button class="btn done">Back to the sandwiches</button></div>`;
   const wire = () => { panel.querySelector('.play').onclick = start; panel.querySelector('.done').onclick = closeEgg; };
   const intro = note => { const best = hooks.arcade()?.best[key]; panel.hidden = false; hud.hidden = true; panel.innerHTML = `<h2>${e.name}</h2>${note ? `<p class="note">${esc(note)}</p>` : ''}<p>${def.how}</p>${best ? `<p><b>Your best: ${best.toLocaleString('en-US')}</b></p>` : ''}${actions('Play')}${board()}`; wire(); panel.querySelector('.play').focus({ preventScroll: true }); };

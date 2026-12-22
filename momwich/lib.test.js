@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { results, validScores } from './lib.js';
+import { results, validScores, arcade } from './lib.js';
 const r = (sandwich_id, looks, taste, build, nerve, mom) => ({ sandwich_id, looks, taste, build, nerve, mom });
 const S = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 
@@ -28,4 +28,8 @@ test('score validation', () => {
   assert.ok(validScores({ looks: 1, taste: 10, build: 5, nerve: 5, mom: 5 }));
   for (const bad of [0, 11, 5.5, '5', null]) assert.ok(!validScores({ looks: bad, taste: 1, build: 1, nerve: 1, mom: 1 }));
   assert.ok(!validScores(null));
+});
+test('arcade: your own points come back even when you miss the overall top 10', () => {
+  const rows = []; for (let p = 0; p < 12; p++) rows.push({ game: 'g' + p, voter: 'v' + p, name: 'N' + p, score: 9, place: p < 11 ? 1 : 10 });
+  const a = arcade(rows, 'v11'); assert.equal(a.you, 1); assert.equal(a.overall.length, 10); assert.ok(!a.overall.some(p => p.me)); assert.equal(arcade(rows, 'nobody').you, 0); assert.ok(!JSON.stringify(a).includes('v11'));
 });

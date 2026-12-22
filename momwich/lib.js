@@ -48,5 +48,5 @@ export function arcade(rows, me) {
     const p = people.get(r.voter) || { name: r.name, points: 0, firsts: 0, me: !!me && r.voter === me };
     p.points += 11 - r.place; p.firsts += r.place === 1 ? 1 : 0; people.set(r.voter, p);
   }
-  return { boards, overall: [...people.values()].sort((a, b) => b.points - a.points || b.firsts - a.firsts).slice(0, 10) };
+  return { boards, you: people.get(me)?.points || 0, overall: [...people.values()].sort((a, b) => b.points - a.points || b.firsts - a.firsts).slice(0, 10) };
 }

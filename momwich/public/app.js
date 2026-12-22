@@ -70,11 +70,11 @@ function render() {
 // Every game's board, on the main screen. Games you haven't found show their scores but keep their secret.
 let arcadeRaw = '';
 function renderArcade() {
-  const have = found(), { boards, overall, best } = S.arcade, now = JSON.stringify([S.arcade, have]); if (now === arcadeRaw) return; arcadeRaw = now;
+  const have = found(), { boards, overall, best, you } = S.arcade, now = JSON.stringify([S.arcade, have]); if (now === arcadeRaw) return; arcadeRaw = now;
   const order = [...KEYS].sort((a, b) => have.includes(b) - have.includes(a));
   $('#arcade').innerHTML = `<h2>High scores</h2><p>14 secret games are hidden around here. You’ve found ${have.length}. Best scores stay up from round to round.</p><div class="boards">
-    <div class="hscard all"><h3>Overall champions</h3>${overall.length ? `<ol class="hs">${overall.map(p => `<li class="${p.me ? 'me' : ''}"><span>${esc(p.name)}</span><b>${p.points} pts</b></li>`).join('')}</ol><p class="fine">First place in a game is worth 10 points, second 9, down to 1 for tenth.</p>` : '<p class="hs-none">Nobody has played yet.</p>'}</div>
-    ${order.map(k => have.includes(k) ? `<div class="hscard"><h3>${EGGS[k].name}</h3>${boardRows(boards[k], 3)}<div class="foot"><span>${best[k] ? `Your best: ${best[k].toLocaleString('en-US')}` : ''}</span><button class="btn red" data-play="${k}" aria-label="Play ${EGGS[k].name}">Play</button></div></div>` : `<div class="hscard locked"><h3>Secret game</h3>${boardRows(boards[k], 3)}${hintHtml(k)}</div>`).join('')}</div>`;
+    <div class="hscard all"><h3>Overall champions</h3>${overall.length ? `${boardRows(overall, 10, you, p => `${p.points} pts`)}<p class="fine">First place in a game is worth 10 points, second 9, down to 1 for tenth.</p>` : '<p class="hs-none">Nobody has played yet.</p>'}</div>
+    ${order.map(k => have.includes(k) ? `<div class="hscard"><h3>${EGGS[k].name}</h3>${boardRows(boards[k], 3, best[k] || 0)}<div class="foot"><span></span><button class="btn red" data-play="${k}" aria-label="Play ${EGGS[k].name}">Play</button></div></div>` : `<div class="hscard locked"><h3>Secret game</h3>${boardRows(boards[k], 3, best[k])}${hintHtml(k)}</div>`).join('')}</div>`;
 }
 $('#arcade').addEventListener('click', e => { const b = e.target.closest('[data-play]'); if (b) hatch(b.dataset.play); });
 main.addEventListener('click', e => {
