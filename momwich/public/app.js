@@ -54,7 +54,7 @@ const byId = id => S.sandwiches.find(s => s.id === id);
 function render() {
   renderArcade();
   const open = S.phase === 'open';
-  $('#open-sign').textContent = open ? 'OPEN' : 'CLOSED'; $('#open-sign').classList.toggle('closed', !open);
+  $('#open-sign').textContent = signText(); $('#open-sign').classList.toggle('closed', !open);
   $('#add').hidden = !open;
   if (!open) return renderShow();
   if (!S.sandwiches.length) {
@@ -229,8 +229,21 @@ $('#add').onclick = addSheet; $('#share').onclick = shareSheet; $('#secret').onc
 $('#host').onclick = () => S && hostSheet();
 const paintSound = () => { $('#sound').textContent = soundOn() ? 'Sound on' : 'Sound off'; $('#sound').setAttribute('aria-pressed', soundOn()); };
 $('#sound').onclick = () => { setSound(!soundOn()); paintSound(); beep(660); }; paintSound();
-const taps = (el, n, key) => { let c = 0, t; el.addEventListener('click', () => { clearTimeout(t); t = setTimeout(() => { c = 0; }, 2500); beep(260 + ++c * 70, .06); if (c >= n) { c = 0; hatch(key); } }); };
-taps($('#logo'), 5, 'wiener'); taps($('#open-sign'), 3, 'gin');
+// Honk the sign and the Wienermobile drives by. Catch it to play.
+$('#logo').onclick = () => {
+  for (const [f, at] of [[370, 0], [466, 0], [370, .26], [466, .26]]) beep(f, .2, 'sawtooth', at);
+  if (document.querySelector('button.ride')) return;
+  const w = document.createElement('button'); w.className = 'ride drive-by'; w.setAttribute('aria-label', 'The Wienermobile, driving by'); w.innerHTML = WIENER;
+  w.onclick = () => { w.remove(); hatch('wiener'); }; document.body.append(w); setTimeout(() => w.remove(), 5000);
+};
+// Knock, knock: the sign answers each tap, so you know to keep going.
+let knocks = 0, knockT;
+const signText = () => knocks ? ['KNOCK', 'WHO?'][knocks - 1] : S?.phase === 'closed' ? 'CLOSED' : 'OPEN';
+$('#open-sign').onclick = () => {
+  clearTimeout(knockT); knocks++; beep(150, .09, 'triangle', 0, 70, .3);
+  if (knocks > 2) { knocks = 0; hatch('gin'); }
+  $('#open-sign').textContent = signText(); knockT = setTimeout(() => { knocks = 0; $('#open-sign').textContent = signText(); }, 4000);
+};
 $('#olive').onclick = () => hatch('golf'); $('#info').onclick = () => hatch('bowels'); $('#meatball').onclick = () => hatch('punching'); $('#moon').onclick = () => hatch('swapna');
 $('#stars').innerHTML = Array.from({ length: 7 }, (_, i) => `<button aria-label="Star ${i + 1}">★</button>`).join('');
 $('#stars').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.classList.add('lit'); const n = document.querySelectorAll('.lit').length; beep(500 + n * 80, .15, 'sine'); if (n === 7) { document.querySelectorAll('.lit').forEach(x => x.classList.remove('lit')); hatch('ursa'); } };

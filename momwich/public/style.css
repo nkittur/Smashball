@@ -147,7 +147,6 @@ input[type=range]::-moz-range-thumb{width:40px;height:26px;border:var(--line);bo
 .hscard{background:var(--paper);padding:16px;display:flex;flex-direction:column;gap:8px}
 .hscard h3{font-size:23px}.hscard.locked{background:#ffe9a6}.hscard .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;font-weight:700}
 .hint{font-weight:700}
-details summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:8px 0;color:#5d4a3e}details p{padding-bottom:6px}
 .eggs li.unfound{display:block}
 .hscard.all{background:var(--ink);color:#fff}.hscard.all h3,.hscard.all .hs li:before{color:var(--mustard)}.hscard.all .hs li{border-color:#5d4a3e}.hscard.all .me{background:#5a3d1c}.hscard.all .fine,.hscard.all .hs-none{color:#dccdbf}
 select{font:inherit;background:#fff;border:var(--line);border-radius:10px;padding:10px;min-height:48px;min-width:0}
@@ -156,4 +155,5 @@ select{font:inherit;background:#fff;border:var(--line);border-radius:10px;paddin
 .ride{position:absolute;bottom:6%;width:min(420px,78vw);animation:ride 4.5s linear infinite}
 @keyframes ride{from{left:-90vw}to{left:110vw}}
 .bump{animation:bump .3s infinite alternate}@keyframes bump{to{transform:translateY(-9px) rotate(-2deg)}}
+.drive-by{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;width:min(300px,64vw);animation-duration:5s;animation-iteration-count:1}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.ride{animation:none!important;left:10vw}.confetti{display:none}}
