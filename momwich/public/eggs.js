@@ -87,7 +87,7 @@ export function hatch(key, ctx) {
     hud.hidden = true; panel.hidden = false;
     const show = (status, ask) => {
       panel.innerHTML = `<p>${esc(msg)}</p><h2 class="final">${score.toLocaleString('en-US')}</h2><p class="saved" aria-live="polite">${esc(status)}</p>${ask ? `<form class="row"><input type="text" name="n" maxlength="40" required aria-label="Your name for the leaderboard" placeholder="Your name" autocomplete="off" value="${esc(localStorage.mwName || '')}"><button class="btn red">Save score</button></form>` : ''}${actions('Play again')}${board()}`; wire();
-      const f = panel.querySelector('form'); if (f) f.onsubmit = ev => { ev.preventDefault(); const n = f.n.value.trim(); if (n) { localStorage.mwName = n; send(); } };
+      const f = panel.querySelector('form'); if (f) f.onsubmit = ev => { ev.preventDefault(); const n = f.n.value.trim(); if (n) { localStorage.mwName = n; hooks.onName?.(); send(); } };
     };
     const send = async () => { show('Saving your score…'); try { await hooks.save(key, score, localStorage.mwName); if (dead || playing) return; const at = (hooks.arcade()?.boards[key] || []).findIndex(r => r.me); show(at === 0 ? 'New best, and you’re in first place!' : at > 0 ? `New best! You’re number ${at + 1}.` : 'New best! Keep going to crack the top 10.'); } catch (er) { if (!dead && !playing) show(`Not saved: ${er.message}`, true); } };
     if (!best) show(old ? `Your best is still ${old.toLocaleString('en-US')}.` : 'Nothing on the board. Try that again.'); else if (localStorage.mwName) send(); else show('New best! Put a name on it.', true);

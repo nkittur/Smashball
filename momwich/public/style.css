@@ -60,6 +60,7 @@ main{max-width:1080px;margin:auto;padding:8px 16px 40px}
 @media(max-width:480px){.bar .btn{flex:1 1 auto}}
 footer{text-align:center;padding-bottom:20px}
 .checker{height:32px;background:conic-gradient(var(--red) 25%,var(--paper) 0 50%,var(--red) 0 75%,var(--paper) 0) 0 0/32px 32px}
+.who{font-weight:700;padding:10px;overflow-wrap:anywhere}.who u{text-underline-offset:3px}
 .trinkets>button{flex:none}
 .trinkets{display:flex;justify-content:center;align-items:center;gap:clamp(6px,2.4vw,14px);padding:22px 10px 10px}
 .info{width:44px;height:44px;border:var(--line);border-radius:50%;font:400 23px/1 var(--big)}

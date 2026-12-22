@@ -32,7 +32,7 @@ function accept(st) {
   const s = JSON.stringify(st); if (s === raw) return;
   const was = S; raw = s; S = st;
   if (st.phase === 'open') { localStorage.removeItem('mwSeen'); step = -1; stopShow(); }
-  else if (was?.phase === 'open' && dlg.open && dlg.dataset.kind !== 'host' && $('#stage').hidden) { dlg.close(); toast('Judging is closed. Envelope time!'); }
+  else if (was?.phase === 'open' && dlg.open && !['host', 'name'].includes(dlg.dataset.kind) && $('#stage').hidden) { dlg.close(); toast('Judging is closed. Envelope time!'); }
   render();
 }
 let seq = 0;
@@ -124,7 +124,7 @@ function addSheet() {
   box.querySelector('input').onchange = e => { const file = e.target.files[0]; if (file) busy(btn, async () => { photo = await shrink(file); box.querySelector('span,img').outerHTML = `<img src="${photo}" alt="Your photo">`; }); };
   f.onsubmit = e => { e.preventDefault(); busy(btn, async () => {
     const d = Object.fromEntries(new FormData(f)); await api('add', { name: d.name, maker: d.maker, contents: d.contents, photo });
-    localStorage.mwName ||= d.maker.trim(); dlg.close(); tune([523, 659, 784]); toast(`${d.name.trim()} is in the case.`);
+    localStorage.mwName ||= d.maker.trim(); paintName(); dlg.close(); tune([523, 659, 784]); toast(`${d.name.trim()} is in the case.`);
     const k = matchEgg(`${d.name} ${d.contents}`, ['cowboy', 'access', 'wiener', 'raisins']); if (k) hatchOnce(k);
   }); };
 }
@@ -149,6 +149,16 @@ function rateSheet(s) {
     const k = matchEgg(`${s.name} ${s.contents}`, ['cowboy', 'access']); if (k) hatchOnce(k);
   }); };
 }
+// Asked once, on the first visit. Sandwiches and high scores all use it from then on.
+const paintName = () => { const n = localStorage.mwName; $('#who').innerHTML = n ? `Playing as ${esc(n)}. <u>Change</u>` : '<u>Set your name</u>'; };
+function nameSheet() {
+  const old = localStorage.mwName || '';
+  sheet('name', `<h2>${old ? 'Change your name' : 'Who’s judging?'}</h2><p>${old ? 'Your high scores move to the new name too.' : 'Your name goes on your sandwiches and high scores. You only have to do this once.'}</p><form style="display:grid;gap:14px"><label>Your name<input type="text" name="n" maxlength="40" required autocomplete="nickname" value="${esc(old)}"></label><button class="btn red">${old ? 'Save' : 'Let’s eat'}</button></form>`);
+  dlg.querySelector('[name=n]').focus();
+  dlg.querySelector('form').onsubmit = e => { e.preventDefault(); const n = e.target.n.value.trim(); if (!n) return; busy(e.target.querySelector('.btn'), async () => {
+    localStorage.mwName = n; paintName(); await api('player', { name: n, eggs: found().length }); if (dlg.dataset.kind === 'name') dlg.close(); toast(old ? `You’re ${n} now.` : `Welcome, ${n}.`);
+  }); };
+}
 function shareSheet() {
   const url = location.origin;
   sheet('share', `<h2>Get people in here</h2><p>Scan it, or type it in. No account, no app store.</p><img class="qr" src="/qr.svg" alt="QR code for momwich.vercel.app"><p class="url">${esc(location.host)}</p><div class="row"><button class="btn red" data-send>${navigator.share ? 'Send the link' : 'Copy the link'}</button></div>`);
@@ -160,10 +170,8 @@ function eggSheet() {
   const have = found();
   sheet('eggs', `<h2>Secret games</h2><p>${have.length === KEYS.length ? 'All 14 found. You absolute goblin.' : `${have.length} of 14 found. Follow a hint, or order something off-menu if you know its name.`}</p>
     <form class="row" data-order><input type="text" name="w" aria-label="Order off-menu" placeholder="Order off-menu" autocomplete="off" style="flex:1 1 180px"><button class="btn red">Order</button></form>
-    <ul class="eggs">${KEYS.map(k => have.includes(k) ? `<li><b>${EGGS[k].name}</b><button class="linkish" data-egg="${k}">Play</button></li>` : `<li class="unfound">${hintHtml(k)}</li>`).join('')}</ul>
-    <form class="row" data-name><input type="text" name="n" maxlength="40" aria-label="Your name for the leaderboards" placeholder="Your name, for the leaderboards" value="${esc(localStorage.mwName || '')}" style="flex:1 1 180px"><button class="btn">Save name</button></form>`);
+    <ul class="eggs">${KEYS.map(k => have.includes(k) ? `<li><b>${EGGS[k].name}</b><button class="linkish" data-egg="${k}">Play</button></li>` : `<li class="unfound">${hintHtml(k)}</li>`).join('')}</ul>`);
   dlg.querySelector('[data-order]').onsubmit = e => { e.preventDefault(); const k = matchEgg(e.target.w.value); if (k) { hatch(k); } else toast('We’re out of that.'); };
-  dlg.querySelector('[data-name]').onsubmit = e => { e.preventDefault(); const n = e.target.n.value.trim(); if (!n) return toast('What should we call you?'); localStorage.mwName = n; busy(e.submitter || e.target.lastElementChild, async () => { await api('player', { name: n, eggs: found().length }); toast('You’re in the running for Egg Goblin.'); }); };
   dlg.querySelectorAll('[data-egg]').forEach(b => { b.onclick = () => hatch(b.dataset.egg); });
 }
 function hostSheet() {
@@ -248,8 +256,10 @@ $('#olive').onclick = () => hatch('golf'); $('#info').onclick = () => hatch('bow
 $('#stars').innerHTML = Array.from({ length: 7 }, (_, i) => `<button aria-label="Star ${i + 1}">★</button>`).join('');
 $('#stars').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.classList.add('lit'); const n = document.querySelectorAll('.lit').length; beep(500 + n * 80, .15, 'sine'); if (n === 7) { document.querySelectorAll('.lit').forEach(x => x.classList.remove('lit')); hatch('ursa'); } };
 const paintEggs = () => { const n = found().length; $('#eggcount').textContent = `${n}/14`; document.body.classList.toggle('golden', n === KEYS.length); };
-connect({ arcade: () => S?.arcade, save: (game, score, name) => api('score', { game, score, name }), onFind() { paintEggs(); if (S) renderArcade(); if (localStorage.mwName) fetch('/api/player', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': me }, body: JSON.stringify({ name: localStorage.mwName, eggs: found().length }) }).catch(() => {}); } });
+connect({ onName: paintName, arcade: () => S?.arcade, save: (game, score, name) => api('score', { game, score, name }), onFind() { paintEggs(); if (S) renderArcade(); if (localStorage.mwName) fetch('/api/player', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': me }, body: JSON.stringify({ name: localStorage.mwName, eggs: found().length }) }).catch(() => {}); } });
 paintEggs();
 let idle; const wake = () => { clearTimeout(idle); idle = setTimeout(() => { if (!document.hidden && !dlg.open && $('#stage').hidden && S?.phase === 'open') hatchOnce('swapna'); }, 60000); };
 ['pointerdown', 'keydown', 'scroll'].forEach(t => addEventListener(t, wake, { passive: true })); wake();
+$('#who').onclick = nameSheet; paintName();
+if (!localStorage.mwName) nameSheet();
 sneakRaisins(); poll();
