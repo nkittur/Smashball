@@ -31,3 +31,22 @@ export function results(sandwiches, ratings, players = []) {
   if (goblin) awards.push({ key: 'eggs', person: goblin.name, value: goblin.eggs });
   return { ranking: [...rated, ...rows.filter(r => !r.votes)], awards };
 }
+
+// The minigames, each with a ceiling no honest score reaches.
+export const GAME_MAX = {
+  raisins: 200000, bowels: 20000, cowboy: 200, access: 120, punching: 400, swapna: 10000, sauna: 300,
+  gin: 500, golf: 500, klinke: 300, ursa: 100, engines: 2000, wiener: 20000, subzero: 1000,
+};
+export const validGameScore = (game, score) =>
+  Object.hasOwn(GAME_MAX, game) && Number.isInteger(score) && score > 0 && score <= GAME_MAX[game];
+
+// rows: the top 10 of every game. Overall points: 10 for first, down to 1 for tenth.
+export function arcade(rows, me) {
+  const boards = {}, people = new Map();
+  for (const r of [...rows].sort((a, b) => a.place - b.place)) {
+    (boards[r.game] ||= []).push({ name: r.name, score: r.score, me: !!me && r.voter === me });
+    const p = people.get(r.voter) || { name: r.name, points: 0, firsts: 0, me: !!me && r.voter === me };
+    p.points += 11 - r.place; p.firsts += r.place === 1 ? 1 : 0; people.set(r.voter, p);
+  }
+  return { boards, overall: [...people.values()].sort((a, b) => b.points - a.points || b.firsts - a.firsts).slice(0, 10) };
+}

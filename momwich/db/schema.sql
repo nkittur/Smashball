@@ -47,3 +47,23 @@ alter table mw_sandwiches enable row level security;
 alter table mw_ratings enable row level security;
 alter table mw_players enable row level security;
 grant all on mw_state, mw_photos, mw_sandwiches, mw_ratings, mw_players to service_role;
+
+-- Minigame high scores: one row per device per game, best score only. They outlive rounds.
+create table if not exists mw_scores (
+  game text not null,
+  voter text not null references mw_players(voter) on delete cascade,
+  score int not null check (score > 0),
+  at timestamptz not null default now(),
+  primary key (game, voter)
+);
+alter table mw_scores enable row level security;
+grant all on mw_scores to service_role;
+
+create or replace view mw_top with (security_invoker = true) as
+  select * from (
+    select s.game, s.voter, p.name, s.score,
+           row_number() over (partition by s.game order by s.score desc, s.at) as place
+    from mw_scores s join mw_players p using (voter)
+  ) t where place <= 10;
+revoke all on mw_top from anon, authenticated;
+grant select on mw_top to service_role;

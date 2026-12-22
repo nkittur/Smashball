@@ -1,6 +1,6 @@
 import { esc, sandwichArt } from './art.js';
 import { beep, tune, fanfare, drumroll, confetti, soundOn, setSound } from './fx.js';
-import { EGGS, KEYS, found, hatch, hatchOnce, matchEgg, setOnFind, closeEgg, sneakRaisins, WIENER } from './eggs.js';
+import { EGGS, KEYS, found, hatch, hatchOnce, matchEgg, connect, boardRows, closeEgg, sneakRaisins, WIENER } from './eggs.js';
 
 const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg');
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
@@ -32,7 +32,7 @@ function accept(st) {
   const s = JSON.stringify(st); if (s === raw) return;
   const was = S; raw = s; S = st;
   if (st.phase === 'open') { localStorage.removeItem('mwSeen'); step = -1; stopShow(); }
-  else if (was?.phase === 'open' && dlg.open && dlg.dataset.kind !== 'host') { dlg.close(); toast('Judging is closed. Envelope time!'); }
+  else if (was?.phase === 'open' && dlg.open && dlg.dataset.kind !== 'host' && $('#stage').hidden) { dlg.close(); toast('Judging is closed. Envelope time!'); }
   render();
 }
 let seq = 0;
@@ -52,6 +52,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const byId = id => S.sandwiches.find(s => s.id === id);
 
 function render() {
+  renderArcade();
   const open = S.phase === 'open';
   $('#open-sign').textContent = open ? 'OPEN' : 'CLOSED'; $('#open-sign').classList.toggle('closed', !open);
   $('#add').hidden = !open;
@@ -66,6 +67,16 @@ function render() {
     return `<article class="ticket">${pic(s)}<span class="no">No. ${s.no}</span><div class="body"><h3>${esc(s.name)}</h3><p class="by">by ${esc(s.maker)}</p>${s.contents ? `<p class="contents">${esc(s.contents)}</p>` : ''}<div class="foot"><span class="${m ? 'mine' : ''}">${m ? `You gave it ${avg(m).toFixed(1)}` : s.votes ? plural(s.votes, 'vote') + ' in' : 'No votes yet'}</span><button class="btn ${m ? '' : 'red'}" data-rate="${s.id}" aria-label="${m ? 'Change your score for' : 'Judge'} ${esc(s.name)}">${m ? 'Change' : 'Judge it'}</button></div></div></article>`;
   }).join('')}</div>`;
 }
+// Every game's board, on the main screen. Games you haven't found show their scores but keep their secret.
+let arcadeRaw = '';
+function renderArcade() {
+  const have = found(), { boards, overall, best } = S.arcade, now = JSON.stringify([S.arcade, have]); if (now === arcadeRaw) return; arcadeRaw = now;
+  const order = [...KEYS].sort((a, b) => have.includes(b) - have.includes(a));
+  $('#arcade').innerHTML = `<h2>High scores</h2><p>14 secret games are hidden around here. You’ve found ${have.length}. Best scores stay up from round to round.</p><div class="boards">
+    <div class="hscard all"><h3>Overall champions</h3>${overall.length ? `<ol class="hs">${overall.map(p => `<li class="${p.me ? 'me' : ''}"><span>${esc(p.name)}</span><b>${p.points} pts</b></li>`).join('')}</ol><p class="fine">First place in a game is worth 10 points, second 9, down to 1 for tenth.</p>` : '<p class="hs-none">Nobody has played yet.</p>'}</div>
+    ${order.map(k => have.includes(k) ? `<div class="hscard"><h3>${EGGS[k].name}</h3>${boardRows(boards[k], 3)}<div class="foot"><span>${best[k] ? `Your best: ${best[k].toLocaleString('en-US')}` : ''}</span><button class="btn red" data-play="${k}" aria-label="Play ${EGGS[k].name}">Play</button></div></div>` : `<div class="hscard locked"><h3>Secret game</h3>${boardRows(boards[k], 3)}<p class="fine">Hint: ${EGGS[k].hint}</p></div>`).join('')}</div>`;
+}
+$('#arcade').addEventListener('click', e => { const b = e.target.closest('[data-play]'); if (b) hatch(b.dataset.play); });
 main.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.rate) rateSheet(byId(b.dataset.rate));
@@ -147,10 +158,10 @@ function shareSheet() {
 }
 function eggSheet() {
   const have = found();
-  sheet('eggs', `<h2>The secret menu</h2><p>${have.length === KEYS.length ? 'All 14 found. You absolute goblin.' : `${have.length} of 14 found. Follow a hint, or order something off-menu if you know its name.`}</p>
+  sheet('eggs', `<h2>Secret games</h2><p>${have.length === KEYS.length ? 'All 14 found. You absolute goblin.' : `${have.length} of 14 found. Follow a hint, or order something off-menu if you know its name.`}</p>
     <form class="row" data-order><input type="text" name="w" aria-label="Order off-menu" placeholder="Order off-menu" autocomplete="off" style="flex:1 1 180px"><button class="btn red">Order</button></form>
-    <form class="row" data-name><input type="text" name="n" maxlength="40" aria-label="Your name for the Egg Goblin award" placeholder="Your name, for the Egg Goblin award" value="${esc(localStorage.mwName || '')}" style="flex:1 1 180px"><button class="btn">Save name</button></form>
-    <ul class="eggs">${KEYS.map(k => have.includes(k) ? `<li><b>${EGGS[k].name}</b><button class="linkish" data-egg="${k}">Again</button></li>` : `<li>${EGGS[k].hint}</li>`).join('')}</ul>`);
+    <form class="row" data-name><input type="text" name="n" maxlength="40" aria-label="Your name for the leaderboards" placeholder="Your name, for the leaderboards" value="${esc(localStorage.mwName || '')}" style="flex:1 1 180px"><button class="btn">Save name</button></form>
+    <ul class="eggs">${KEYS.map(k => have.includes(k) ? `<li><b>${EGGS[k].name}</b><button class="linkish" data-egg="${k}">Play</button></li>` : `<li>${EGGS[k].hint}</li>`).join('')}</ul>`);
   dlg.querySelector('[data-order]').onsubmit = e => { e.preventDefault(); const k = matchEgg(e.target.w.value); if (k) { hatch(k); } else toast('We’re out of that.'); };
   dlg.querySelector('[data-name]').onsubmit = e => { e.preventDefault(); const n = e.target.n.value.trim(); if (!n) return toast('What should we call you?'); localStorage.mwName = n; busy(e.submitter || e.target.lastElementChild, async () => { await api('player', { name: n, eggs: found().length }); toast('You’re in the running for Egg Goblin.'); }); };
   dlg.querySelectorAll('[data-egg]').forEach(b => { b.onclick = () => hatch(b.dataset.egg); });
@@ -166,7 +177,9 @@ function hostSheet() {
   sheet('host', `<h2>Host controls</h2><p>Round ${S.round}. ${open ? 'Judging is open.' : 'Judging is closed and the winners are out.'}</p>
     ${open ? '<button class="btn red" data-do="close">End judging and crown the winners</button>' : '<button class="btn" data-do="reopen">Reopen judging</button>'}
     <button class="btn" data-do="next">Start a new round</button>
-    ${S.sandwiches.length ? `<h3>Remove a sandwich</h3><ul class="eggs">${S.sandwiches.map(s => `<li>No. ${s.no}, ${esc(s.name)}<button class="linkish" data-rm="${s.id}">Remove</button></li>`).join('')}</ul>` : ''}`);
+    ${S.sandwiches.length ? `<h3>Remove a sandwich</h3><ul class="eggs">${S.sandwiches.map(s => `<li>No. ${s.no}, ${esc(s.name)}<button class="linkish" data-rm="${s.id}">Remove</button></li>`).join('')}</ul>` : ''}
+    <h3>Wipe a leaderboard</h3><div class="row"><select aria-label="Game">${KEYS.map(k => `<option value="${k}">${EGGS[k].name}</option>`).join('')}</select><button class="btn" data-clear>Wipe scores</button></div>`);
+  dlg.querySelector('[data-clear]').onclick = e => { const k = dlg.querySelector('select').value; if (confirm(`Wipe every ${EGGS[k].name} high score? This can’t be undone.`)) busy(e.target, async () => { await api('host', { pin, do: 'clearscores', game: k }); toast('Wiped.'); }); };
   const ask = { close: 'End judging for everyone and start the ceremony?', reopen: 'Reopen judging? Results hide again.', next: 'Start a new round with an empty deli case? This round’s sandwiches and results will no longer show in the app.' };
   dlg.querySelectorAll('[data-do]').forEach(b => { b.onclick = () => { if (confirm(ask[b.dataset.do])) busy(b, async () => { await api('host', { pin, do: b.dataset.do }); dlg.close(); scrollTo({ top: 0 }); }); }; });
   dlg.querySelectorAll('[data-rm]').forEach(b => { b.onclick = () => { const s = byId(b.dataset.rm); if (s && confirm(`Remove ${s.name}?`)) busy(b, async () => { await api('remove', { id: s.id, pin }); hostSheet(); }); }; });
@@ -222,7 +235,7 @@ $('#olive').onclick = () => hatch('golf'); $('#info').onclick = () => hatch('bow
 $('#stars').innerHTML = Array.from({ length: 7 }, (_, i) => `<button aria-label="Star ${i + 1}">★</button>`).join('');
 $('#stars').onclick = e => { const b = e.target.closest('button'); if (!b) return; b.classList.add('lit'); const n = document.querySelectorAll('.lit').length; beep(500 + n * 80, .15, 'sine'); if (n === 7) { document.querySelectorAll('.lit').forEach(x => x.classList.remove('lit')); hatch('ursa'); } };
 const paintEggs = () => { const n = found().length; $('#eggcount').textContent = `${n}/14`; document.body.classList.toggle('golden', n === KEYS.length); };
-setOnFind(() => { paintEggs(); if (localStorage.mwName) fetch('/api/player', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': me }, body: JSON.stringify({ name: localStorage.mwName, eggs: found().length }) }).catch(() => {}); });
+connect({ arcade: () => S?.arcade, save: (game, score, name) => api('score', { game, score, name }), onFind() { paintEggs(); if (S) renderArcade(); if (localStorage.mwName) fetch('/api/player', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': me }, body: JSON.stringify({ name: localStorage.mwName, eggs: found().length }) }).catch(() => {}); } });
 paintEggs();
 let idle; const wake = () => { clearTimeout(idle); idle = setTimeout(() => { if (!document.hidden && !dlg.open && $('#stage').hidden && S?.phase === 'open') hatchOnce('swapna'); }, 60000); };
 ['pointerdown', 'keydown', 'scroll'].forEach(t => addEventListener(t, wake, { passive: true })); wake();

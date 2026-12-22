@@ -1,5 +1,5 @@
 import { timingSafeEqual, createHash } from 'node:crypto';
-import { RUBRICS, validScores, results } from '../lib.js';
+import { RUBRICS, validScores, results, arcade, validGameScore, GAME_MAX } from '../lib.js';
 
 const URL_ = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,7 +32,7 @@ async function inThisRound(id) {
 const mustBeOpen = st => { if (st.phase !== 'open') throw new Oops(409, 'Judging is closed. The crumbs have settled.'); };
 
 async function state(me) {
-  const st = await contest();
+  const [st, top, own] = await Promise.all([contest(), db('mw_top'), me ? db(`mw_scores?voter=eq.${me}&select=game,score`) : []]);
   const sandwiches = await db(`mw_sandwiches?round=eq.${st.round}&order=created_at&select=id,name,maker,contents,photo_id,owner`);
   const ratings = sandwiches.length
     ? await db(`mw_ratings?select=sandwich_id,voter,${RUBRICS.join()},mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.round}&limit=10000`)
@@ -44,6 +44,7 @@ async function state(me) {
   }
   const out = {
     round: st.round, phase: st.phase, mine,
+    arcade: { ...arcade(top, me), best: Object.fromEntries(own.map(o => [o.game, o.score])) },
     judges: new Set(ratings.map(r => r.voter)).size,
     // Device ids are the only thing proving who you are, so they never leave the server.
     sandwiches: sandwiches.map(({ owner, ...s }, i) => ({ ...s, no: i + 1, votes: votes[s.id] || 0, own: !!me && owner === me })),
@@ -93,8 +94,22 @@ const actions = {
     if (!name) throw new Oops(400, 'What should we call you?');
     await db('mw_players?on_conflict=voter', { method: 'POST', body: { voter: me, name, eggs }, prefer: 'resolution=merge-duplicates,return=minimal' });
   },
+  async score(b, me) {
+    if (!validGameScore(b.game, b.score)) throw new Oops(400, 'That score does not add up.');
+    const name = text(b.name, 40);
+    if (!name) throw new Oops(400, 'What should we call you?');
+    // Leaves the egg count alone: only the columns sent here are updated.
+    await db('mw_players?on_conflict=voter', { method: 'POST', body: { voter: me, name }, prefer: 'resolution=merge-duplicates,return=minimal' });
+    const row = { game: b.game, voter: me, score: b.score, at: new Date().toISOString() };
+    await db('mw_scores?on_conflict=game,voter', { method: 'POST', body: row, prefer: 'resolution=ignore-duplicates,return=minimal' });
+    await db(`mw_scores?game=eq.${b.game}&voter=eq.${me}&score=lt.${b.score}`, { method: 'PATCH', body: row });
+  },
   async host(b) {
     if (!isHost(b.pin)) { await new Promise(r => setTimeout(r, 800)); throw new Oops(403, 'Wrong host code.'); }
+    if (b.do === 'clearscores') {
+      if (!Object.hasOwn(GAME_MAX, b.game)) throw new Oops(400, 'No such game.');
+      return void await db(`mw_scores?game=eq.${b.game}`, { method: 'DELETE' });
+    }
     const st = await contest();
     const patch = { check: null, close: { phase: 'closed' }, reopen: { phase: 'open' }, next: { phase: 'open', round: st.round + 1 } }[b.do];
     if (patch === undefined) throw new Oops(400, 'Unknown host action.');
