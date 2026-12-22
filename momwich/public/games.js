@@ -18,19 +18,36 @@ function sandwich(g, x, y, w = 50, mid = PINK, rot = 0) {
 }
 const FILL = [PINK, YEL, RED, '#8a4524', '#b9773a'];
 
+// Info Bowels: too many browser tabs, one digestive system. Every tab swallowed trails behind and speeds things up.
+const TABS = ['New Tab', 'New Tab (2)', 'Inbox (4,812)', 'is burrito sandwich', 'Untitled document', 'why stomach hurts', 'Cheap flights Ohio', 'Accept all cookies?', 'recipe, 9,000 words', 'Mom’s Facebook', 'Read later (2019)', 'how to close tabs', 'Cart (1 pickle)', 'Is mayo a drink', 'Wi-Fi password???', 'Video, paused 2021', 'ham near me', 'Page not found'];
+function tab(g, x, y, c, k = 1, rot = 0) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(k, k); g.beginPath(); g.moveTo(-27, 11); g.quadraticCurveTo(-21, 11, -20, 4); g.lineTo(-19, -5); g.quadraticCurveTo(-18, -11, -12, -11); g.lineTo(12, -11); g.quadraticCurveTo(18, -11, 19, -5); g.lineTo(20, 4); g.quadraticCurveTo(21, 11, 27, 11); g.closePath();
+  g.fillStyle = '#fff'; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.lineJoin = 'round'; g.stroke(); dot(g, -11, 0, 4, c, null); g.fillStyle = '#a9a9b2'; g.fillRect(-4, -2, 10, 4); g.lineWidth = 1.8; g.beginPath(); g.moveTo(10, -3); g.lineTo(15, 3); g.moveTo(15, -3); g.lineTo(10, 3); g.stroke(); g.restore();
+}
 const bowels = G => {
-  const s = { d: 0, x: G.W / 2, py: G.H * .7 }; let last = null, pts = 0, gear = 1;
+  const s = { d: 0, x: G.W / 2, py: G.H * .66, n: 1, food: [], tail: [] }, trail = [], hue = [RED, '#3f6fd8', '#4a7328', '#e0a100', '#7b5aa6', '#e8742c']; let last = null, pts = 0, gear = 1, next = 700, gulp = 0;
   s.mid = z => { const k = clamp(z / 500 - .8, 0, 1); return G.W / 2 + k * (Math.sin(z / 170) * 68 + Math.sin(z / 73 + 1) * 26); };
   s.half = z => 62 - Math.min(52, z / 300);
+  const Y = z => s.d + G.H - z, fx = f => s.mid(f.z) + f.o * Math.max(0, s.half(f.z) - 20);
   return { s,
-    update(dt) { s.d += dt * 170 * Math.exp(G.t * .065); if (G.t > gear * 5) { G.pop(['FASTER', 'FASTER!', 'FASTER!!', 'TOO FAST', 'WAY TOO FAST', 'OH NO'][Math.min(gear - 1, 5)], G.W / 2, G.H * .3); G.beep(300 + gear * 90, .3, 'sawtooth', 0, 600 + gear * 180, .05); gear++; } const z = s.d + G.H - s.py; while (s.d / 20 > pts + 1) { pts++; G.add(1); } if (Math.abs(s.x - s.mid(z)) > s.half(z) - 10) { G.beep(110, .5, 'sawtooth'); G.end('You hit the wall. The wall is upset.'); } },
+    update(dt) {
+      s.d += dt * 170 * Math.exp(G.t * .065) * (1 + (s.n - 1) * .008); const z = s.d + G.H - s.py; gulp = Math.max(0, gulp - dt * 5);
+      if (G.t > gear * 5) { G.pop(['FASTER', 'FASTER!', 'FASTER!!', 'TOO FAST', 'WAY TOO FAST', 'OH NO'][Math.min(gear - 1, 5)], G.W / 2, G.H * .3); G.beep(300 + gear * 90, .3, 'sawtooth', 0, 600 + gear * 180, .05); gear++; }
+      while (s.d / 20 > pts + 1) { pts++; G.add(1); }
+      while (next < s.d + G.H + 60) { s.food.push({ z: next, o: R(-1, 1), c: pick(hue) }); next += R(150, 230) + G.t * 14; }
+      s.food = s.food.filter(f => { const near = Math.abs(f.z - z) < 24 && Math.abs(fx(f) - s.x) < 32; if (near) { s.n++; gulp = 1; s.tail.unshift(f.c); G.add(5); G.pop(pick(TABS), G.W / 2, G.H * .17); G.beep(260, .14, 'sine', 0, 720, .12); } return !near && Y(f.z) < G.H + 40; });
+      trail.push([z, s.x]); while (trail.length > 2 && trail[1][0] < z - 420) trail.shift();
+      if (Math.abs(s.x - s.mid(z)) > s.half(z) - 10) { G.beep(110, .5, 'sawtooth'); G.end(s.n === 1 ? 'Indigestion. Over one single tab.' : `Indigestion. You had ${s.n} tabs open.`); }
+    },
     down(x) { last = x; }, move(x) { if (last !== null) { s.x = clamp(s.x + (x - last) * 1.15, 0, G.W); last = x; } }, up() { last = null; }, key(d) { s.x = clamp(s.x + d * 14, 0, G.W); },
     draw(g) {
       const edge = k => { const a = []; for (let y = -20; y <= G.H + 20; y += 12) { const z = s.d + G.H - y; a.push([s.mid(z) + k * s.half(z), y]); } return a; };
       const l = edge(-1), r = edge(1); g.beginPath(); l.concat(r.slice().reverse()).forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = PINK; g.fill();
       g.lineWidth = 11; g.lineJoin = 'round'; g.strokeStyle = '#c75a70'; for (const e of [l, r]) { g.beginPath(); e.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
       g.lineWidth = 3; g.globalAlpha = .5; for (let y = (s.d % 48) - 48; y < G.H + 48; y += 48) { const z = s.d + G.H - y; g.beginPath(); g.arc(s.mid(z), y - 40, s.half(z) * 1.1, .7, Math.PI - .7); g.stroke(); } g.globalAlpha = 1;
-      sandwich(g, s.x, s.py, 30);
+      for (const f of s.food) tab(g, fx(f), Y(f.z), f.c, .8, Math.sin(G.t * 4 + f.z) * .15);
+      const z = s.d + G.H - s.py, n = Math.min(s.tail.length, 14); for (let i = n; i > 0; i--) { const zi = z - i * 25; let p = trail[0]; for (let j = trail.length - 1; j >= 0; j--) if (trail[j][0] <= zi) { p = trail[j]; break; } if (Y(zi) < G.H + 20) tab(g, p ? p[1] : s.x, Y(zi), s.tail[i - 1], .72 - i * .012); }
+      tab(g, s.x, s.py, '#3f6fd8', 1 + gulp * .3); word(g, `${s.n} tab${s.n === 1 ? '' : 's'} open`, 74, G.H - 26, 20);
     } };
 };
 
@@ -294,7 +311,7 @@ const subzero = G => {
 // secs: timed games. The rest run until you mess up (or finish five tries).
 export const GAMES = {
   raisins: { make: raisins, secs: 30, how: 'Thirty seconds, two lives. Swipe to run, eat crumbs, dodge the other eggs. Milk lets you eat them back. Tap to sneak right through one. Grab the golden cookie for the next maze.' },
-  bowels: { make: bowels, how: 'Drag left and right to steer the sandwich through. Do not touch the walls. It keeps getting faster. And tighter.' },
+  bowels: { make: bowels, how: 'Too many browser tabs, one digestive system. Drag left and right to steer, and don’t touch the walls. Swallow more tabs for 5 points each, but every one makes it faster.' },
   cowboy: { make: cowboy, secs: 30, how: 'Tap ahead of a runaway sandwich to throw the lasso. Farther rows pay more. Gold pays 8.' },
   access: { make: access, secs: 30, how: 'Is the sandwich really from there? Tap LEGIT or FAKE. Wrong answers cost a point.' },
   punching: { make: punching, secs: 10, how: 'Ten seconds, one meatball. Every punch sends it flying, so chase it down and hit it again.' },
