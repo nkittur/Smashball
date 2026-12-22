@@ -19,11 +19,11 @@ function sandwich(g, x, y, w = 50, mid = PINK, rot = 0) {
 const FILL = [PINK, YEL, RED, '#8a4524', '#b9773a'];
 
 const bowels = G => {
-  const s = { d: 0, x: G.W / 2, py: G.H * .7 }; let last = null, pts = 0;
+  const s = { d: 0, x: G.W / 2, py: G.H * .7 }; let last = null, pts = 0, gear = 1;
   s.mid = z => { const k = clamp(z / 500 - .8, 0, 1); return G.W / 2 + k * (Math.sin(z / 170) * 68 + Math.sin(z / 73 + 1) * 26); };
-  s.half = z => 66 - Math.min(30, z / 500);
+  s.half = z => 62 - Math.min(52, z / 300);
   return { s,
-    update(dt) { s.d += dt * Math.min(430, 150 + s.d / 45); const z = s.d + G.H - s.py; while (s.d / 20 > pts + 1) { pts++; G.add(1); } if (Math.abs(s.x - s.mid(z)) > s.half(z) - 10) { G.beep(110, .5, 'sawtooth'); G.end('You hit the wall. The wall is upset.'); } },
+    update(dt) { s.d += dt * 170 * Math.exp(G.t * .065); if (G.t > gear * 5) { G.pop(['FASTER', 'FASTER!', 'FASTER!!', 'TOO FAST', 'WAY TOO FAST', 'OH NO'][Math.min(gear - 1, 5)], G.W / 2, G.H * .3); G.beep(300 + gear * 90, .3, 'sawtooth', 0, 600 + gear * 180, .05); gear++; } const z = s.d + G.H - s.py; while (s.d / 20 > pts + 1) { pts++; G.add(1); } if (Math.abs(s.x - s.mid(z)) > s.half(z) - 10) { G.beep(110, .5, 'sawtooth'); G.end('You hit the wall. The wall is upset.'); } },
     down(x) { last = x; }, move(x) { if (last !== null) { s.x = clamp(s.x + (x - last) * 1.15, 0, G.W); last = x; } }, up() { last = null; }, key(d) { s.x = clamp(s.x + d * 14, 0, G.W); },
     draw(g) {
       const edge = k => { const a = []; for (let y = -20; y <= G.H + 20; y += 12) { const z = s.d + G.H - y; a.push([s.mid(z) + k * s.half(z), y]); } return a; };
@@ -86,7 +86,7 @@ const punching = G => {
 const SKIN = ['#f2c9a0', '#d79a5b', '#a86b3c', '#7a4a2a'], HAIR = [INK, '#5b2e14', '#d9a441', '#8d8d93'], WEAR = ['#d7261e', '#3f6fa5', '#7b5aa6', '#4a7328', '#e8742c', '#c2417c'];
 const swapna = G => {
   const home = [54, G.H - 138], GR = 900, K = 6.6, TOP = 1200, floor = G.H - 62;
-  const s = { left: 10, rock: null, home, K, GR }; let from = null, aim = null, wait = 0, chain = 0, bits = [];
+  const s = { left: 8, rock: null, home, K, GR }; let from = null, aim = null, wait = 0, chain = 0, bits = [];
   const guest = (x, y, r, pts) => ({ x0: x, x, y, r, pts, down: 0, skin: pick(SKIN), hair: pick(HAIR), wear: pick(WEAR), ph: R(0, 6) });
   s.crowd = [[165, .53], [218, .53], [271, .53], [324, .53]].map(([x, y]) => guest(x, G.H * y, 12, 25)).concat([[190, .72], [252, .72], [314, .72]].map(([x, y]) => guest(x, G.H * y, 17, 10)));
   s.bride = { ...guest(276, G.H * .33, 7, 100), who: 'BRIDE' }; s.groom = { ...guest(298, G.H * .33, 7, 100), who: 'GROOM' }; s.cake = { x: 222, y: G.H * .33 + 4, r: 11, pts: 50, down: 0, who: 'CAKE' };
@@ -101,7 +101,7 @@ const swapna = G => {
       for (let i = 0; i < n; i++) { k.x += k.vx * dt / n; k.y += k.vy * dt / n; const p = all.find(p => p.down <= 0 && dist(k.x, k.y, p.x, p.y) < p.r + 5); if (!p) continue;
         chain++; const pts = p.pts * chain; p.down = p.who === 'CAKE' ? 6 : 2.2; G.add(pts, p.x, p.y - 26); if (p.who || chain > 1) G.pop(p.who ? `${p.who}!` : `x${chain} COMBO`, 180, G.H * .2 + chain * 26); G.beep(p.who ? 880 : 260, .2, p.who ? 'square' : 'triangle', 0, p.who ? 1320 : 120, .12);
         for (let j = 0; j < 9; j++) bits.push({ x: p.x, y: p.y, vx: R(-120, 120), vy: R(-240, -40), t: 0, c: p.who === 'CAKE' ? CREAM : pick([YEL, PINK, CREAM]) }); k.vx *= .7; k.vy = -230; break; }
-      if (k.y > floor || k.x > G.W + 30 || k.x < -30) { if (!chain) G.beep(120, .15, 'triangle'); s.rock = null; wait = s.left ? .35 : 1; }
+      if (k.y > floor || k.x > G.W + 30 || k.x < -30) { if (!chain) G.beep(120, .15, 'triangle'); s.rock = null; wait = s.left ? .15 : .7; }
     },
     down(x, y) { if (!s.rock && wait <= 0 && s.left) { from = [x, y]; aim = [x, y]; } }, move(x, y) { if (from) aim = [x, y]; },
     up() { if (pulled()) { const [vx, vy] = launch(); s.rock = { x: home[0], y: home[1], vx, vy }; s.left--; chain = 0; G.beep(240, .18, 'triangle', 0, 720, .12); } from = aim = null; },
@@ -195,9 +195,9 @@ const klinke = G => {
 const ursa = G => {
   const P = [[34, .24], [92, .3], [138, .38], [196, .45], [212, .6], [316, .58], [324, .42]].map(([x, y]) => [x, y * G.H]);
   const s = { seq: [], st: 'show', i: 0 }; let t = -.6, lit = -1, off = 0;
-  const grow = () => { let n; do n = Math.floor(R(0, 7)); while (n === s.seq.at(-1)); s.seq.push(n); s.st = 'show'; s.i = 0; t = -.6; }; grow();
+  const grow = () => { let n; do n = Math.floor(R(0, 7)); while (n === s.seq.at(-1)); s.seq.push(n); s.st = 'show'; s.i = 0; t = -.15; }; grow(); grow();
   const ping = n => { lit = n; off = .28; G.beep(330 * 2 ** ([0, 2, 4, 7, 9, 12, 14][n] / 12), .3, 'sine'); };
-  return { s, update(dt) { if ((off -= dt) <= 0) lit = -1; if (s.st !== 'show') return; t += dt; const gap = Math.max(.32, .62 - s.seq.length * .02); if (t >= gap) { t = 0; if (s.i < s.seq.length) ping(s.seq[s.i++]); else { s.st = 'go'; s.i = 0; } } },
+  return { s, update(dt) { if ((off -= dt) <= 0) lit = -1; if (s.st !== 'show') return; t += dt; const gap = Math.max(.26, .44 - s.seq.length * .02); if (t >= gap) { t = 0; if (s.i < s.seq.length) ping(s.seq[s.i++]); else { s.st = 'go'; s.i = 0; } } },
     down(x, y) { if (s.st !== 'go') return; let n = 0; P.forEach((p, i) => { if (dist(x, y, ...p) < dist(x, y, ...P[n])) n = i; }); if (dist(x, y, ...P[n]) > 55) return; ping(n); if (n !== s.seq[s.i]) { G.beep(100, .6, 'sawtooth'); return G.end('Wrong star. The bear is disappointed.'); } if (++s.i === s.seq.length) { G.add(1, 180, G.H * .75); grow(); } }, P,
     draw(g) { g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 3; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.lineTo(...P[3]); g.stroke(); P.forEach(([x, y], i) => { const r = i === lit ? 30 : 17; if (i === lit) dot(g, x, y, 38, 'rgba(255,223,93,.35)', null); g.fillStyle = i === lit ? '#fff' : YEL; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 - Math.PI / 2, q = k % 2 ? r * .34 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); }); word(g, s.st === 'show' ? 'Watch the stars' : 'Your turn', 180, G.H * .82, 26); } };
 };
@@ -268,11 +268,11 @@ const engines = G => {
 };
 
 const wiener = G => {
-  const X = [75, 180, 285], s = { lane: 1, rows: [], y: G.H - 150 }; let x = 180, next = 0, d = 0;
+  const X = [75, 180, 285], s = { lane: 1, rows: [], y: G.H - 150 }; let x = 180, next = 0, d = 0, free = 1; // the open lane only ever shifts by one
   const go = k => { const n = clamp(s.lane + k, 0, 2); if (n !== s.lane) { s.lane = n; G.beep(350, .06); } };
   return { s, update(dt) {
-      const sp = Math.min(560, 230 + G.t * 7); s.sp = sp; d += sp * dt; if (d > 60) { d -= 60; G.add(1); } x += (X[s.lane] - x) * Math.min(1, dt * 16);
-      if ((next -= sp * dt) <= 0) { const free = Math.floor(R(0, 3)); s.rows.push({ y: -50, it: X.map((_, i) => i === free ? (Math.random() < .45 ? 'bun' : null) : Math.random() < .62 ? pick(['fork', 'jar']) : null) }); next = Math.max(190, sp * .52); }
+      const sp = Math.min(860, 290 + G.t * 17); s.sp = sp; d += sp * dt; if (d > 60) { d -= 60; G.add(1); } x += (X[s.lane] - x) * Math.min(1, dt * 16);
+      if ((next -= sp * dt) <= 0) { free = clamp(free + pick([-1, 0, 1]), 0, 2); s.rows.push({ y: -50, it: X.map((_, i) => i === free ? (Math.random() < .45 ? 'bun' : null) : Math.random() < .62 ? pick(['fork', 'jar']) : null) }); next = sp * Math.max(.19, .82 - G.t * .021); }
       for (const r of s.rows) { r.y += sp * dt; if (Math.abs(r.y - s.y) < 52) r.it.forEach((k, i) => { if (!k || Math.abs(X[i] - x) > 46) return; if (k === 'bun') { r.it[i] = null; G.add(5, X[i], s.y - 60); G.beep(900, .1); } else { G.beep(90, .5, 'sawtooth'); G.end('Total bun damage. Your mom is on the phone with the insurance.'); } }); } s.rows = s.rows.filter(r => r.y < G.H + 60);
     }, down(px) { go(px > 180 ? 1 : -1); }, key(d) { if (d) go(d); },
     draw(g) {
@@ -283,18 +283,18 @@ const wiener = G => {
 };
 
 const subzero = G => {
-  const HT = 30, C = [LEAF, PINK, YEL, RED, '#8a4524'], s = { pile: [{ x: 80, w: 200, c: CRUST }] }; let cam = 0, bits = [];
+  const HT = 30, C = [LEAF, PINK, YEL, RED, '#8a4524'], s = { pile: [{ x: 95, w: 170, c: CRUST }] }; let cam = 0, bits = [];
   const fresh = () => { const n = s.pile.length, left = n % 2; s.cur = { x: left ? -40 : 200, w: s.pile.at(-1).w, dir: left ? 1 : -1, c: n % 6 === 0 ? CRUST : C[n % 5] }; }; fresh();
-  return { s, update(dt) { const c = s.cur; c.x += c.dir * dt * Math.min(430, 150 + s.pile.length * 7); if (c.x < -60) c.dir = 1; if (c.x + c.w > G.W + 60) c.dir = -1; cam += (Math.max(0, s.pile.length * HT - G.H * .4) - cam) * dt * 6; for (const b of bits) { b.v += 900 * dt; b.y += b.v * dt; } bits = bits.filter(b => b.y < G.H + 100); },
+  return { s, update(dt) { const c = s.cur; c.x += c.dir * dt * Math.min(600, 200 + s.pile.length * 12); if (c.x < -60) c.dir = 1; if (c.x + c.w > G.W + 60) c.dir = -1; cam += (Math.max(0, s.pile.length * HT - G.H * .4) - cam) * dt * 6; for (const b of bits) { b.v += 900 * dt; b.y += b.v * dt; } bits = bits.filter(b => b.y < G.H + 100); },
     down() { const c = s.cur, p = s.pile.at(-1), l = Math.max(c.x, p.x), r = Math.min(c.x + c.w, p.x + p.w), y = G.H - 110 - s.pile.length * HT + cam; if (r - l < 4) { G.beep(100, .5, 'sawtooth'); return G.end('Timber. The sub is at absolute zero.'); }
-      if (Math.abs(c.x - p.x) < 6) { s.pile.push({ x: p.x, w: Math.min(200, p.w + 4), c: c.c }); G.add(2, 180, y - 30); G.pop('PERFECT', 180, y - 60); G.beep(1000, .15, 'sine'); } else { s.pile.push({ x: l, w: r - l, c: c.c }); bits.push({ x: c.x < p.x ? c.x : r, w: c.w - (r - l), y, v: 0, c: c.c }); G.add(1, 180, y - 30); G.beep(480, .08); } fresh(); },
+      if (Math.abs(c.x - p.x) < 6) { s.pile.push({ x: p.x, w: p.w, c: c.c }); G.add(2, 180, y - 30); G.pop('PERFECT', 180, y - 60); G.beep(1000, .15, 'sine'); } else { s.pile.push({ x: l, w: r - l, c: c.c }); bits.push({ x: c.x < p.x ? c.x : r, w: c.w - (r - l), y, v: 0, c: c.c }); G.add(1, 180, y - 30); G.beep(480, .08); } fresh(); },
     draw(g) { const Y = i => G.H - 110 - i * HT + cam, slab = (x, y, w, c) => { box(g, x, y, Math.max(4, w), HT, 7, c); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x + 5, y + 5, Math.max(0, w - 10), 5); }; g.fillStyle = '#eefaff'; g.fillRect(0, G.H - 80 + cam, G.W, 400); s.pile.forEach((p, i) => { if (Y(i) < G.H + 40) slab(p.x, Y(i), p.w, p.c); }); for (const b of bits) slab(b.x, b.y, b.w, b.c); slab(s.cur.x, Y(s.pile.length), s.cur.w, s.cur.c); } };
 };
 
 // secs: timed games. The rest run until you mess up (or finish five tries).
 export const GAMES = {
-  raisins: { make: raisins, how: 'Swipe to run. Eat crumbs, dodge the other eggs. Milk lets you eat them back. Tap to sneak right through one. The golden cookie skips to the next maze.' },
-  bowels: { make: bowels, how: 'Drag left and right to steer the sandwich through. Do not touch the walls.' },
+  raisins: { make: raisins, secs: 30, how: 'Thirty seconds, two lives. Swipe to run, eat crumbs, dodge the other eggs. Milk lets you eat them back. Tap to sneak right through one. Grab the golden cookie for the next maze.' },
+  bowels: { make: bowels, how: 'Drag left and right to steer the sandwich through. Do not touch the walls. It keeps getting faster. And tighter.' },
   cowboy: { make: cowboy, secs: 30, how: 'Tap ahead of a runaway sandwich to throw the lasso. Farther rows pay more. Gold pays 8.' },
   access: { make: access, secs: 30, how: 'Is the sandwich really from there? Tap LEGIT or FAKE. Wrong answers cost a point.' },
   punching: { make: punching, secs: 10, how: 'Ten seconds, one meatball. Every punch sends it flying, so chase it down and hit it again.' },
@@ -303,8 +303,8 @@ export const GAMES = {
   gin: { make: gin, how: 'Hold to pour, let go at the dotted line. Five glasses, 100 points each.' },
   golf: { make: golf, how: 'Pull back and let go to launch the olive. Land it in the middle of the bun. Five shots, and mind the wind.' },
   klinke: { make: klinke, secs: 30, how: 'Scrub the stains out of every shirt before pickup.' },
-  ursa: { make: ursa, how: 'Watch the stars light up, then tap them in the same order.' },
-  engines: { make: engines, secs: 45, how: 'Short for Analogical Engines. Finish as many analogies as you can in 45 seconds. Streaks pay extra, wrong answers cost 5.' },
-  wiener: { make: wiener, how: 'Tap left or right to change lanes. Dodge forks and hot sauce, grab buns for 5.' },
-  subzero: { make: subzero, how: 'Tap to drop each frozen layer. Whatever hangs over snaps off.' },
+  ursa: { make: ursa, secs: 30, how: 'Watch the stars light up, then tap them in the same order. Get as many rounds as you can in 30 seconds.' },
+  engines: { make: engines, secs: 30, how: 'Short for Analogical Engines. Finish as many analogies as you can in 30 seconds. Streaks pay extra, wrong answers cost 5.' },
+  wiener: { make: wiener, how: 'Tap left or right to change lanes. Dodge forks and hot sauce, grab buns for 5. It gets fast.' },
+  subzero: { make: subzero, secs: 30, how: 'Stack as high as you can in 30 seconds. Tap to drop each frozen layer. Whatever hangs over snaps off.' },
 };

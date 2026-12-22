@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GAMES, ANALOGIES } from './public/games.js';
-import { buildMaze, FOES } from './public/maze.js';
+import { buildMaze, FOES, SIZE } from './public/maze.js';
 import { GAME_MAX, arcade, validGameScore } from './lib.js';
 
 // Skilled bots: prove each game can be scored in, always ends, and stays under the server's ceiling.
@@ -11,7 +11,7 @@ const D = 1 / 60, BOT = {
     const s = m.s, p = s.p, near = s.foes.filter(f => !f.eyes && !(f.wait > 0) && s.fright <= 0), risk = (x, y) => near.some(f => Math.abs(f.x - x) + Math.abs(f.y - y) < 3);
     if (G.t > 200) return; if (near.some(f => Math.abs(f.x - p.x) + Math.abs(f.y - p.y) < 2)) s.sneakNow();
     const X = p.x + (p.d?.[0] || 0), Y = p.y + (p.d?.[1] || 0), k0 = `${s.level},${X},${Y}`; if (p.d && s.k0 === k0) return; s.k0 = k0; // decide once per tile
-    const seen = new Set([`${X},${Y}`]), q = [[X, Y, null]]; for (const [x, y, first] of q) { if (first && (s.dots.has(`${x},${y}`) || s.cookie && x === 7 && y === 9)) return s.want(...first); for (const d of [[0, -1], [-1, 0], [0, 1], [1, 0]]) { const a = x + d[0], b = y + d[1], k = `${a},${b}`; if (a < 0 || a > 14 || seen.has(k) || !s.can(a, b) || risk(a, b)) continue; seen.add(k); q.push([a, b, first || d]); } }
+    const seen = new Set([`${X},${Y}`]), q = [[X, Y, null]]; for (const [x, y, first] of q) { if (first && (s.dots.has(`${x},${y}`) || s.cookie && x === SIZE.MX && y === SIZE.MID)) return s.want(...first); for (const d of [[0, -1], [-1, 0], [0, 1], [1, 0]]) { const a = x + d[0], b = y + d[1], k = `${a},${b}`; if (a < 0 || a >= SIZE.CW || seen.has(k) || !s.can(a, b) || risk(a, b)) continue; seen.add(k); q.push([a, b, first || d]); } }
   },
   bowels: (m, G) => { const z = m.s.d + G.H - m.s.py, dx = m.s.mid(z + 8) - m.s.x; m.down(0, 0); m.move(dx, 0); m.up(); if (G.t > 60) m.key(99); },
   cowboy: (m, G) => { const h = m.s.herd.find(h => h.x > 40 && h.x < 320); if (h && !m.s.rope) m.down(h.x + h.v * .32, h.y); },
@@ -37,7 +37,7 @@ function run(k, bot, H = 700) {
 for (const k of Object.keys(GAMES)) test(`${k} is playable at every screen height`, t => {
   const got = [514, 620, 700, 800].map(H => run(k, BOT[k], H));
   t.diagnostic(got.map(g => `${g.score} in ${g.secs.toFixed(0)}s`).join(', '));
-  for (const g of got) { assert.ok(g.ended, 'never ends'); assert.ok(g.score > 4, `only ${g.score}`); assert.ok(g.score <= GAME_MAX[k]); }
+  for (const g of got) { assert.ok(g.ended, 'never ends'); assert.ok(g.secs <= 35, `ran ${g.secs}s`); assert.ok(g.score > 4, `only ${g.score}`); assert.ok(g.score <= GAME_MAX[k]); }
 });
 test('eggs, games and server ceilings all list the same 14', () => {
   const eggs = [...readFileSync(new URL('./public/eggs.js', import.meta.url), 'utf8').matchAll(/^  (\w+): \{ name:/gm)].map(m => m[1]).sort();
@@ -53,9 +53,9 @@ test('arcade boards and overall points', () => {
 test('score checks', () => { assert.ok(validGameScore('gin', 500)); for (const [g, s] of [['gin', 501], ['gin', 0], ['gin', 1.5], ['nope', 1], ['constructor', 1]]) assert.ok(!validGameScore(g, s)); });
 test('300 random mazes: every crumb reachable, no dead ends', () => {
   for (let n = 0; n < 300; n++) {
-    const m = buildMaze(), all = m.flatMap((r, y) => r.map((v, x) => v && `${x},${y}`).filter(Boolean)), seen = new Set(['7,17']), q = [[7, 17]];
-    for (const [x, y] of q) { const out = [[0, -1], [-1, 0], [0, 1], [1, 0]].map(([a, b]) => [(x + a + 15) % 15, y + b]).filter(([a, b]) => m[b]?.[a]); assert.ok(out.length >= 2, `dead end at ${x},${y}`); for (const [a, b] of out) if (!seen.has(`${a},${b}`)) { seen.add(`${a},${b}`); q.push([a, b]); } }
-    assert.equal(seen.size, all.length); for (const k of ['7,9', '1,3', '13,3', '1,15', '13,15']) assert.ok(seen.has(k));
+    const m = buildMaze(), all = m.flatMap((r, y) => r.map((v, x) => v && `${x},${y}`).filter(Boolean)), seen = new Set([`${SIZE.MX},${SIZE.PY}`]), q = [[SIZE.MX, SIZE.PY]];
+    for (const [x, y] of q) { const out = [[0, -1], [-1, 0], [0, 1], [1, 0]].map(([a, b]) => [(x + a + SIZE.CW) % SIZE.CW, y + b]).filter(([a, b]) => m[b]?.[a]); assert.ok(out.length >= 2, `dead end at ${x},${y}`); for (const [a, b] of out) if (!seen.has(`${a},${b}`)) { seen.add(`${a},${b}`); q.push([a, b]); } }
+    assert.equal(seen.size, all.length); for (const k of ['5,5', '1,3', '9,3', '1,9', '9,9']) assert.ok(seen.has(k));
   }
 });
 test('the other thirteen eggs are the hunters', () => assert.deepEqual([...Object.keys(FOES), 'raisins'].sort(), Object.keys(GAMES).sort()));
@@ -65,5 +65,5 @@ test('every analogy has four different answers and no repeats', () => {
 });
 test('the meatball never sits still', () => {
   const G = { W: 360, H: 600, t: 0, score: 0, add() {}, pop() {}, beep() {} }, m = GAMES.punching.make(G); let far = 0, x = m.s.x, y = m.s.y;
-  for (let f = 1; f <= 600; f++) { G.t += D; m.update(D); if (f % 60 === 0) { far = Math.hypot(m.s.x - x, m.s.y - y); x = m.s.x; y = m.s.y; } if (f % 30 === 0) { const a = [m.s.x, m.s.y]; m.down(...a); m.update(D); assert.ok(Math.hypot(m.s.x - a[0], m.s.y - a[1]) > 5); } assert.ok(m.s.x >= m.s.r - 1 && m.s.x <= 361 - m.s.r && m.s.y >= 56 && m.s.y <= 600); }
+  for (let f = 1; f <= 600; f++) { G.t += D; m.update(D); if (f % 60 === 0) { far = Math.hypot(m.s.x - x, m.s.y - y); x = m.s.x; y = m.s.y; } if (f % 30 === 0) { m.down(m.s.x, m.s.y); m.update(D); assert.ok(Math.hypot(m.s.vx, m.s.vy) > 400); } assert.ok(m.s.x >= m.s.r - 1 && m.s.x <= 361 - m.s.r && m.s.y >= 56 && m.s.y <= 600); }
 });
