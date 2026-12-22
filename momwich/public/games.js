@@ -92,7 +92,7 @@ const swapna = G => {
   return { s, update(dt) {
       for (const p of all) { if (p.down > 0) p.down -= dt; } const sway = Math.sin(G.t * .8) * 24; s.bride.x = s.bride.x0 + sway; s.groom.x = s.groom.x0 + sway; for (const p of s.crowd) p.x = p.x0 + Math.sin(G.t * 1.6 + p.ph) * 5;
       for (const b of bits) { b.t += dt; b.vy += 700 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } bits = bits.filter(b => b.t < .8);
-      if (wait > 0) { if ((wait -= dt) <= 0 && !s.left) G.end('You have been asked to leave the wedding.'); return; }
+      if (wait > 0) { if ((wait -= dt) <= 0 && !s.left) G.end(G.score < 200 ? 'Nobody noticed. Then again, nobody knew you were here.' : G.score < 600 ? '“Who is that?” “Came with someone who came with someone.”' : 'Swapna has been asked to leave. So has the guest who brought Swapna, and the guest who brought that guest.'); return; }
       const k = s.rock; if (!k) return; k.vy += GR * dt; const n = Math.ceil(Math.hypot(k.vx, k.vy) * dt / 5);
       for (let i = 0; i < n; i++) { k.x += k.vx * dt / n; k.y += k.vy * dt / n; const p = all.find(p => p.down <= 0 && dist(k.x, k.y, p.x, p.y) < p.r + 5); if (!p) continue;
         chain++; const pts = p.pts * chain; p.down = p.who === 'CAKE' ? 6 : 2.2; G.add(pts, p.x, p.y - 26); if (p.who || chain > 1) G.pop(p.who ? `${p.who}!` : `x${chain} COMBO`, 180, G.H * .2 + chain * 26); G.beep(p.who ? 880 : 260, .2, p.who ? 'square' : 'triangle', 0, p.who ? 1320 : 120, .12);
@@ -111,7 +111,7 @@ const swapna = G => {
       const far = G.H * .33 + 24; box(g, 185, far, 150, 12, 3, '#c98a4a', INK, 2);
       const c = s.cake; if (c.down > 0) box(g, c.x - 12, far - 7, 24, 7, 3, '#fff', INK, 1.5); else { box(g, c.x - 12, far - 12, 24, 12, 2, '#fff', INK, 1.5); box(g, c.x - 8, far - 21, 16, 9, 2, PINK, INK, 1.5); box(g, c.x - 4, far - 28, 8, 7, 2, '#fff', INK, 1.5); }
       person(s.bride); person(s.groom); s.crowd.slice(0, 4).forEach(person); table(138, G.H * .53 + 22, 212, 34); s.crowd.slice(4).forEach(person); table(158, G.H * .72 + 30, 196, 48);
-      g.fillStyle = '#5a2f4a'; g.fillRect(0, floor, G.W, 80); table(8, home[1] + 46, 96, 40);
+      g.fillStyle = '#5a2f4a'; g.fillRect(0, floor, G.W, 80); table(8, home[1] + 46, 96, 40); box(g, 16, home[1] + 51, 80, 31, 3, '#fff', INK, 2); word(g, 'SWAPNA', 56, home[1] + 60, 15, RED); word(g, 'guest of a guest', 56, home[1] + 74, 9, INK);
       const [hx, hy] = home; g.strokeStyle = '#7a4a2a'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx, hy + 44); g.lineTo(hx, hy + 18); g.lineTo(hx - 14, hy - 4); g.moveTo(hx, hy + 18); g.lineTo(hx + 14, hy - 4); g.stroke();
       for (const [a, b, col] of [[-26, 34, PINK], [-14, 28, YEL], [16, 30, PINK], [28, 36, '#cdb6e6']]) { dot(g, hx + a, hy + b, 8, col, INK, 2); dot(g, hx + a, hy + b, 3, CREAM, null); } box(g, hx - 24, hy + 36, 48, 14, 6, '#bfe3ea');
       let px = hx, py = hy - 4; if (pulled()) { const [vx, vy] = launch(), m = Math.hypot(vx, vy); px -= vx / m * 46 * m / TOP; py -= vy / m * 46 * m / TOP; for (let i = 1; i < 10; i++) { const t = i * .055; dot(g, hx + vx * t, hy + vy * t + GR * t * t / 2, 4.5 - i * .3, CREAM, INK, 1.5); } }
@@ -294,7 +294,7 @@ export const GAMES = {
   cowboy: { make: cowboy, secs: 30, how: 'Tap ahead of a runaway sandwich to throw the lasso. Farther rows pay more. Gold pays 8.' },
   access: { make: access, secs: 30, how: 'Is the sandwich really from there? Tap LEGIT or FAKE. Wrong answers cost a point.' },
   punching: { make: punching, secs: 10, how: 'Ten seconds, one meatball. Hit it as many times as you can. It moves.' },
-  swapna: { make: swapna, how: 'You’re at a wedding, and the centerpiece is full of little rocks. Pull back, aim, let go. Guests pay 10 or 25, the cake 50, and the tiny bride and groom in the back 100 each. One rock can hit several people for a combo.' },
+  swapna: { make: swapna, how: 'You are Swapna, a guest of a guest. You know nobody, and the centerpiece is full of little rocks. Pull back, aim, let go. Guests pay 10 or 25, the cake 50, and the tiny bride and groom in the back 100 each. One rock can hit several people for a combo.' },
   sauna: { make: sauna, secs: 30, how: 'Hold to throw water on the rocks, let go to cool off. Keep the needle in the green.' },
   gin: { make: gin, how: 'Hold to pour, let go at the dotted line. Five glasses, 100 points each.' },
   golf: { make: golf, how: 'Pull back and let go to launch the olive. Land it in the middle of the bun. Five shots, and mind the wind.' },

@@ -17,7 +17,7 @@ export const FOES = {
   klinke: { ai: 'shy', by: 'the dry cleaning', art: (g, b) => { b(-13, -9, 26, 9, 3, '#fffdf6'); b(-8, -9, 16, 20, 2, '#fffdf6'); } },
   gin: { ai: 'drunk', by: 'hot gin', art: (g) => { g.beginPath(); g.moveTo(-12, -9); g.lineTo(12, -9); g.lineTo(0, 6); g.closePath(); g.fillStyle = '#bfe3ea'; g.fill(); g.stroke(); g.beginPath(); g.moveTo(0, 6); g.lineTo(0, 12); g.moveTo(-6, 12); g.lineTo(6, 12); g.stroke(); } },
   sauna: { ai: 'drunk', by: 'the public sauna', art: (g, b, o) => { b(-11, -4, 22, 15, 3, '#9a5d2b'); o(-5, -7, 4, '#eee'); o(3, -9, 5, '#eee'); } },
-  swapna: { ai: 'ambush', by: 'a wedding centerpiece', art: (g, b, o) => { for (let i = 0; i < 6; i++) o(Math.cos(i * TAU / 6) * 8, Math.sin(i * TAU / 6) * 8, 5, '#f6a5b0'); o(0, 0, 7, '#ffdf5d'); } },     // sneaks up: fades in and out
+  swapna: { ai: 'ambush', by: 'Swapna, a guest of a guest', art: (g, b, o) => { for (let i = 0; i < 6; i++) o(Math.cos(i * TAU / 6) * 8, Math.sin(i * TAU / 6) * 8, 5, '#f6a5b0'); o(0, 0, 7, '#ffdf5d'); } },     // sneaks up: fades in and out
   subzero: { ai: 'chase', by: 'Subzero', art: (g, b) => { b(-10, -10, 20, 20, 3, '#bfe9f7'); g.fillStyle = '#fff'; g.fillRect(-7, 5, 8, 2); } },            // chills you when close
 };
 
