@@ -1,6 +1,6 @@
-import { beep, tune, confetti } from './fx.js';
-import { esc } from './art.js';
-import { GAMES, word } from './games.js';
+import { beep, tune, confetti } from './fx.js?v=3291f3a873';
+import { esc } from './art.js?v=3291f3a873';
+import { GAMES, word } from './games.js?v=3291f3a873';
 const $ = s => document.querySelector(s);
 export const RAISIN = '<svg viewBox="0 0 60 60"><path d="M30 5c14 0 24 9 24 24S45 55 30 55 6 46 6 30 16 5 30 5z" fill="#4b2a3a" stroke="#2a1a12" stroke-width="3"/><path d="M14 20q8-6 14-2M34 12q8 2 11 8M12 38q6 8 14 9M36 49q8-2 11-9" stroke="#7c5067" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="23" cy="29" r="6" fill="#fff"/><circle cx="38" cy="29" r="6" fill="#fff"/><circle cx="25" cy="30" r="3"/><circle cx="40" cy="30" r="3"/></svg>';
 const COWBOY = `<svg class="bump" viewBox="0 0 420 340"><g stroke="#2a1a12" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">

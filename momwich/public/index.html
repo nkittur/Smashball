@@ -14,12 +14,26 @@
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="manifest" href="/manifest.json">
 <link rel="preload" href="/fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="modulepreload" href="/app.js">
-<link rel="modulepreload" href="/eggs.js">
-<link rel="modulepreload" href="/games.js">
-<link rel="modulepreload" href="/maze.js">
-<link rel="modulepreload" href="/art.js">
-<link rel="modulepreload" href="/fx.js">
+<script>
+// Some browsers block storage. Play on without it: names and finds just last until the page closes.
+for (const k of ['localStorage', 'sessionStorage']) try { window[k].mwTry = 1; delete window[k].mwTry; } catch (e) {
+  Object.defineProperty(window, k, { configurable: true, value: Object.create({ removeItem(n) { delete this[n]; } }) });
+}
+// If the app can't start, fetch everything fresh and try once more. After that, say so.
+function mwRescue() {
+  if (window.mwUp) return;
+  const again = () => location.replace('/?fresh=' + Date.now());
+  if (!/[?&]fresh=/.test(location.search)) return again();
+  const m = document.querySelector('#main'); if (m) { m.innerHTML = '<div class="empty"><h2>That didn’t load</h2><p>Check your signal, then try again.</p><button class="btn red">Try again</button></div>'; m.querySelector('button').onclick = again; }
+}
+addEventListener('error', e => { if (!e.target || e.target === window || e.target.tagName === 'SCRIPT') mwRescue(); }, true);
+</script>
+<link rel="modulepreload" href="/app.js?v=3291f3a873">
+<link rel="modulepreload" href="/eggs.js?v=3291f3a873">
+<link rel="modulepreload" href="/games.js?v=3291f3a873">
+<link rel="modulepreload" href="/maze.js?v=3291f3a873">
+<link rel="modulepreload" href="/art.js?v=3291f3a873">
+<link rel="modulepreload" href="/fx.js?v=3291f3a873">
 <!-- Inline on purpose: slow phones paint as soon as this one file arrives. -->
 <style>
 @font-face{font-family:Bagel;src:url(/fonts/bagel.woff2) format('woff2');font-display:swap}
@@ -223,6 +237,6 @@ select{font:inherit;background:#fff;border:var(--line);border-radius:10px;paddin
 <dialog id="dlg"></dialog>
 <div id="stage" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="/app.js"></script>
+<script type="module" src="/app.js?v=3291f3a873"></script>
 </body>
 </html>

@@ -11,3 +11,5 @@ Server settings (Vercel environment variables): `SUPABASE_URL`, `SUPABASE_SERVIC
 A daily cron calls `/api/state` so the free database sees regular activity.
 
 Deploy from this folder: `vercel deploy --prod`
+
+Before deploying, run `node stamp.mjs`. It tags script URLs with a version so phones never mix old and new files.

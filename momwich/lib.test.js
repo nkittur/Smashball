@@ -33,3 +33,6 @@ test('arcade: your own points come back even when you miss the overall top 10', 
   const rows = []; for (let p = 0; p < 12; p++) rows.push({ game: 'g' + p, voter: 'v' + p, name: 'N' + p, score: 9, place: p < 11 ? 1 : 10 });
   const a = arcade(rows, 'v11'); assert.equal(a.you, 1); assert.equal(a.overall.length, 10); assert.ok(!a.overall.some(p => p.me)); assert.equal(arcade(rows, 'nobody').you, 0); assert.ok(!JSON.stringify(a).includes('v11'));
 });
+test('script URLs are stamped (run: node stamp.mjs)', async () => {
+  const { files, fresh } = await import('./stamp.mjs'); for (const f of files) assert.ok(fresh(f), `${f} is stale`);
+});
