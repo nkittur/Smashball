@@ -1,6 +1,6 @@
-import { beep, tune, confetti } from './fx.js?v=3291f3a873';
-import { esc } from './art.js?v=3291f3a873';
-import { GAMES, word } from './games.js?v=3291f3a873';
+import { beep, tune, confetti } from './fx.js?v=0c30e9036d';
+import { esc } from './art.js?v=0c30e9036d';
+import { GAMES, word } from './games.js?v=0c30e9036d';
 const $ = s => document.querySelector(s);
 export const RAISIN = '<svg viewBox="0 0 60 60"><path d="M30 5c14 0 24 9 24 24S45 55 30 55 6 46 6 30 16 5 30 5z" fill="#4b2a3a" stroke="#2a1a12" stroke-width="3"/><path d="M14 20q8-6 14-2M34 12q8 2 11 8M12 38q6 8 14 9M36 49q8-2 11-9" stroke="#7c5067" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="23" cy="29" r="6" fill="#fff"/><circle cx="38" cy="29" r="6" fill="#fff"/><circle cx="25" cy="30" r="3"/><circle cx="40" cy="30" r="3"/></svg>';
 const COWBOY = `<svg class="bump" viewBox="0 0 420 340"><g stroke="#2a1a12" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
@@ -55,7 +55,7 @@ export function closeEgg() {
   if (st.parentNode === $('#dlg')) document.body.append(st);
 }
 export function hatch(key, ctx) {
-  const e = EGGS[key], def = GAMES[key], st = $('#stage'); closeEgg(); back = document.activeElement;
+  const e = EGGS[key], def = GAMES[key], st = $('#stage'); closeEgg(); back = document.activeElement; const quiet = new AbortController(); document.body.classList.add('gaming');
   // A modal dialog sits above everything else, so the game has to happen inside it.
   if ($('#dlg').open) $('#dlg').append(st);
   st.style.background = e.bg;
@@ -81,7 +81,7 @@ export function hatch(key, ctx) {
     if (def.secs) { hud.children[1].textContent = `${Math.max(0, Math.ceil(def.secs - G.t))}s`; if (G.t >= def.secs) { finish('Time!'); return; } }
     m.update(dt); for (const p of pops) p.t += dt * 1.3; pops = pops.filter(p => p.t < 1); if (dead) return; paint(); if (playing) raf = requestAnimationFrame(frame);
   };
-  const start = () => { ready(); hud.firstChild.textContent = '0'; hud.children[1].textContent = ''; panel.hidden = true; hud.hidden = false; playing = true; last = performance.now(); beep(660, .12); raf = requestAnimationFrame(frame); document.activeElement?.blur?.(); };
+  const start = () => { getSelection()?.removeAllRanges(); ready(); hud.firstChild.textContent = '0'; hud.children[1].textContent = ''; panel.hidden = true; hud.hidden = false; playing = true; last = performance.now(); beep(660, .12); raf = requestAnimationFrame(frame); document.activeElement?.blur?.(); };
   const board = () => `<h3>High scores</h3>${boardRows(hooks.arcade()?.boards[key], 10, hooks.arcade()?.best[key] || 0)}`;
   const actions = again => `<div class="row"><button class="btn red play">${again}</button><button class="btn done">Back to the sandwiches</button></div>`;
   const wire = () => { panel.querySelector('.play').onclick = start; panel.querySelector('.done').onclick = closeEgg; };
@@ -102,11 +102,13 @@ export function hatch(key, ctx) {
   const at = ev => { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) / k, (ev.clientY - r.top) / k]; };
   const on = (n, f) => { cv.addEventListener(n, ev => { if (!playing) return; ev.preventDefault(); f(ev); }); };
   on('pointerdown', ev => { try { cv.setPointerCapture(ev.pointerId); } catch {} m.down?.(...at(ev)); }); on('pointermove', ev => m.move?.(...at(ev))); on('pointerup', ev => m.up?.(...at(ev))); on('pointercancel', () => m.up?.());
+  // Holding a finger down is a game move, not a request to select text (iPhones only listen to touchstart for this).
+  for (const n of ['touchstart', 'touchmove', 'selectstart', 'contextmenu', 'dragstart']) st.addEventListener(n, ev => { if (playing && !ev.target.closest?.('button')) ev.preventDefault(); }, { passive: false, signal: quiet.signal });
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const kd = ev => { if (!playing || ev.target.closest?.('button')) return; if (ARROWS[ev.key] && m.key) { ev.preventDefault(); m.key(...ARROWS[ev.key]); } else if (ev.key === ' ') { ev.preventDefault(); if (!ev.repeat) m.down?.(180, G.H / 2); } }, ku = ev => { if (playing && ev.key === ' ') m.up?.(); };
   addEventListener('keydown', kd); addEventListener('keyup', ku);
   hud.querySelector('.quit').onclick = closeEgg;
-  cleanup = () => { dead = true; playing = false; cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); };
+  cleanup = () => { quiet.abort(); document.body.classList.remove('gaming'); dead = true; playing = false; cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); };
   ready(); paint(); document.fonts?.ready.then(() => { if (!playing && !dead && panel.querySelector('.play')) paint(); });
   let note = ctx?.scores ? `(${ctx.scores.join(' + ')}) ÷ 5 = ${(ctx.scores.reduce((a, b) => a + b) / 5).toFixed(1)}. Every rubric counts the same. Yes, including your mom.` : '';
   const have = load();

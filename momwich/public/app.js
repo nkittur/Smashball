@@ -1,6 +1,6 @@
-import { esc, sandwichArt } from './art.js?v=3291f3a873';
-import { beep, tune, fanfare, drumroll, confetti, soundOn, setSound } from './fx.js?v=3291f3a873';
-import { EGGS, KEYS, found, hatch, hatchOnce, matchEgg, connect, boardRows, closeEgg, sneakRaisins, WIENER } from './eggs.js?v=3291f3a873';
+import { esc, sandwichArt } from './art.js?v=0c30e9036d';
+import { beep, tune, fanfare, drumroll, confetti, soundOn, setSound } from './fx.js?v=0c30e9036d';
+import { EGGS, KEYS, found, hatch, hatchOnce, matchEgg, connect, boardRows, closeEgg, sneakRaisins, WIENER } from './eggs.js?v=0c30e9036d';
 
 const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg');
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
