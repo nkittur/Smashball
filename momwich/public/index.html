@@ -176,9 +176,7 @@ input[type=range]::-moz-range-thumb{width:40px;height:26px;border:var(--line);bo
 .arcade h2{font-size:clamp(34px,8vw,52px)}.arcade>p{font-weight:700;margin:6px 0 16px}
 .boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
 .hscard{background:var(--paper);padding:16px;display:flex;flex-direction:column;gap:8px}
-.hscard h3{font-size:23px}.hscard.locked{background:#ffe9a6}.hscard .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;font-weight:700}
-.hint{font-weight:700}
-.eggs li.unfound{display:block}
+.hscard h3{font-size:23px}.hscard .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;font-weight:700}
 .hscard.all{background:var(--ink);color:#fff}.hscard.all h3,.hscard.all .hs li:before{color:var(--mustard)}.hscard.all .hs li{border-color:#5d4a3e}.hscard.all .me{background:#5a3d1c}.hscard.all .fine,.hscard.all .hs-none{color:#dccdbf}
 select{font:inherit;background:#fff;border:var(--line);border-radius:10px;padding:10px;min-height:48px;min-width:0}
 .raisin{position:fixed;z-index:4;width:58px;transition:transform .5s}
@@ -220,7 +218,7 @@ select{font:inherit;background:#fff;border:var(--line);border-radius:10px;paddin
 <nav class="bar" id="bar">
   <button id="add" class="btn red">Add a sandwich</button>
   <button id="share" class="btn">Share</button>
-  <button id="secret" class="btn">Games <b id="eggcount">0/14</b></button>
+  <button id="secret" class="btn">Games</button>
 </nav>
 <dialog id="dlg"></dialog>
 <div id="stage" hidden></div>

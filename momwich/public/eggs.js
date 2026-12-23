@@ -19,23 +19,22 @@ for (const [k, svg, w, h] of [['raisin', RAISIN, 120, 120], ['cowboy', COWBOY, 4
 }
 
 export const EGGS = {
-  raisins: { name: 'Raisin Sneaks', hint: 'Not everything on this page is a sandwich. Some of it is watching you.', re: /raisin/, bg: '#2b1630' },
-  bowels: { name: 'Info Bowels', hint: 'Looking for information? It’s in there somewhere. Way in there.', re: /bowel/, bg: '#5a1f2e' },
-  cowboy: { name: 'Peanut Butter Cowboy', hint: 'This town runs on one sticky ingredient, partner.', re: /peanut|cowboy|\bpb/, bg: 'linear-gradient(#e2743a,#f3b562)' },
-  access: { name: 'Asian Access', hint: 'Some sandwiches know people in Vietnam and Japan.', re: /asian|b[aá]nh ?m[iì]|katsu|sando\b|vada pav|gua bao|roti john|inkigayo/, bg: '#3a2b63' },
-  punching: { name: 'Ball Punching', hint: 'Somebody dropped their lunch down there, and it has a very punchable face.', re: /ball|punch/, bg: '#a3201a' },
-  swapna: { name: 'Swapna', hint: 'After dark, a guest nobody invited is getting bored.', re: /swapna|wedding/, bg: 'linear-gradient(#3a1f4d,#8d4a6e 70%,#c9788a)' },
-  sauna: { name: 'Public Sauna', hint: 'Love a sandwich so completely that things get steamy.', re: /sauna/, bg: 'repeating-linear-gradient(90deg,#9a5d2b 0 58px,#7d4820 58px 62px)' },
-  gin: { name: 'Hot Gin', hint: 'The bar is open, but it’s polite to knock.', re: /gin\b/, bg: '#173a3a' },
-  golf: { name: 'Top Golf', hint: 'Part of the big sandwich is already sitting on a tee.', re: /golf/, bg: '#a9cbe0' },
-  klinke: { name: 'Klinke Cleaners', hint: 'When a sandwich falls apart, your shirt pays for it.', re: /klinke|clean/, bg: '#a9cbe0' },
-  ursa: { name: 'Ursa Major', hint: 'A big animal is hiding in the dark. Turn on the lights.', re: /ursa|bear|dipper/, bg: 'linear-gradient(#070b24,#1d2a58)' },
-  engines: { name: 'Anal Engines', hint: 'Good judges show their work.', re: /anal|engine/, bg: '#5b3a1c' },
-  wiener: { name: 'Oscar Mayer Wienermobile', hint: 'The biggest word on the page is also a horn.', re: /oscar|wiener|weiner|hot ?dog/, bg: '#6f9a37' },
-  subzero: { name: 'Subzero', hint: 'Be heartless. Not one kind word.', re: /sub ?-?zero|frozen|freez/, bg: 'linear-gradient(#2f7fa6,#8fd0e8)' },
+  raisins: { name: 'Raisin Sneaks', re: /raisin/, bg: '#2b1630' },
+  bowels: { name: 'Info Bowels', re: /bowel/, bg: '#5a1f2e' },
+  cowboy: { name: 'Peanut Butter Cowboy', re: /peanut|cowboy|\bpb/, bg: 'linear-gradient(#e2743a,#f3b562)' },
+  access: { name: 'Asian Access', re: /asian|b[aá]nh ?m[iì]|katsu|sando\b|vada pav|gua bao|roti john|inkigayo/, bg: '#3a2b63' },
+  punching: { name: 'Ball Punching', re: /ball|punch/, bg: '#a3201a' },
+  swapna: { name: 'Swapna', re: /swapna|wedding/, bg: 'linear-gradient(#3a1f4d,#8d4a6e 70%,#c9788a)' },
+  sauna: { name: 'Public Sauna', re: /sauna/, bg: 'repeating-linear-gradient(90deg,#9a5d2b 0 58px,#7d4820 58px 62px)' },
+  gin: { name: 'Hot Gin', re: /gin\b/, bg: '#173a3a' },
+  golf: { name: 'Top Golf', re: /golf/, bg: '#a9cbe0' },
+  klinke: { name: 'Klinke Cleaners', re: /klinke|clean/, bg: '#a9cbe0' },
+  ursa: { name: 'Ursa Major', re: /ursa|bear|dipper/, bg: 'linear-gradient(#070b24,#1d2a58)' },
+  engines: { name: 'Anal Engines', re: /anal|engine/, bg: '#5b3a1c' },
+  wiener: { name: 'Oscar Mayer Wienermobile', re: /oscar|wiener|weiner|hot ?dog/, bg: '#6f9a37' },
+  subzero: { name: 'Subzero', re: /sub ?-?zero|frozen|freez/, bg: 'linear-gradient(#2f7fa6,#8fd0e8)' },
 };
 export const KEYS = Object.keys(EGGS);
-export const hintHtml = k => `<p class="hint">${EGGS[k].hint}</p>`;
 const load = () => { try { return JSON.parse(localStorage.mwEggs || '[]').filter(k => EGGS[k]); } catch { return []; } };
 export const found = () => load();
 
@@ -113,8 +112,8 @@ export function hatch(key, ctx) {
   const have = load();
   if (!have.includes(key)) {
     have.push(key); localStorage.mwEggs = JSON.stringify(have); hooks.onFind(key, have.length); tune([659, 880], .09);
-    note ||= `Secret game found! That’s ${have.length} of 14.`;
-    if (have.length === KEYS.length) { confetti(160); note = 'That was the last egg. All 14 found. Your bun is golden now.'; }
+    note ||= `New game! That’s ${have.length} of 14.`;
+    if (have.length === KEYS.length) { confetti(160); note = 'That’s all 14 games. Your bun is golden now.'; }
   }
   intro(note);
 }
