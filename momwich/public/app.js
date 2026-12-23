@@ -32,8 +32,8 @@ function accept(st) {
   const s = JSON.stringify(st); if (s === raw) return;
   const was = S; raw = s; S = st;
   if (st.phase === 'open') { localStorage.removeItem('mwSeen'); step = -1; stopShow(); }
-  else if (was?.phase === 'open' && dlg.open && !['host', 'name'].includes(dlg.dataset.kind) && $('#stage').hidden) { dlg.close(); toast('Judging is closed. Envelope time!'); }
-  render();
+  else if (was?.phase === 'open' && dlg.open && !['host', 'name', 'comments'].includes(dlg.dataset.kind) && $('#stage').hidden) { dlg.close(); toast('Judging is closed. Envelope time!'); }
+  render(); if (dlg.open && dlg.dataset.kind === 'comments') paintComments();
 }
 let seq = 0;
 async function poll() {
@@ -51,6 +51,9 @@ const avg = m => RUBRICS.reduce((a, r) => a + m[r.k], 0) / RUBRICS.length;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const byId = id => S.sandwiches.find(s => s.id === id);
 
+// The newest comment, and the way in to the rest.
+const talk = s => { const c = s.comments.at(-1); return `<button class="talk" data-talk="${s.id}">${c ? `<span class="last"><b>${esc(c.name)}</b> ${esc(c.body)}</span>` : ''}<u>${c ? (s.comments.length > 1 ? `See all ${s.comments.length} comments` : 'Reply') : 'Add a comment'}</u></button>`; };
+
 function render() {
   renderArcade();
   const open = S.phase === 'open';
@@ -64,7 +67,7 @@ function render() {
   const done = Object.keys(S.mine).length;
   main.innerHTML = `<div class="status"><span>${plural(S.sandwiches.length, 'sandwich').replace('sandwichs', 'sandwiches')}, ${plural(S.judges, 'judge')}</span><span>You’ve judged ${done} of ${S.sandwiches.length}. Scores stay secret until the end.</span></div><div class="grid">${S.sandwiches.map(s => {
     const m = S.mine[s.id];
-    return `<article class="ticket">${pic(s)}<span class="no">No. ${s.no}</span><div class="body"><h3>${esc(s.name)}</h3><p class="by">by ${esc(s.maker)}</p>${s.contents ? `<p class="contents">${esc(s.contents)}</p>` : ''}<div class="foot"><span class="${m ? 'mine' : ''}">${m ? `You gave it ${avg(m).toFixed(1)}` : s.votes ? plural(s.votes, 'vote') + ' in' : 'No votes yet'}</span><button class="btn ${m ? '' : 'red'}" data-rate="${s.id}" aria-label="${m ? 'Change your score for' : 'Judge'} ${esc(s.name)}">${m ? 'Change' : 'Judge it'}</button></div></div></article>`;
+    return `<article class="ticket">${pic(s)}<span class="no">No. ${s.no}</span><div class="body"><h3>${esc(s.name)}</h3><p class="by">by ${esc(s.maker)}</p>${s.contents ? `<p class="contents">${esc(s.contents)}</p>` : ''}<div class="foot"><span class="${m ? 'mine' : ''}">${m ? `You gave it ${avg(m).toFixed(1)}` : s.votes ? plural(s.votes, 'vote') + ' in' : 'No votes yet'}</span><button class="btn ${m ? '' : 'red'}" data-rate="${s.id}" aria-label="${m ? 'Change your score for' : 'Judge'} ${esc(s.name)}">${m ? 'Change' : 'Judge it'}</button></div>${talk(s)}</div></article>`;
   }).join('')}</div>`;
 }
 // Every game's board, on the main screen. Games you haven't found show their scores but keep their secret.
@@ -80,6 +83,7 @@ $('#arcade').addEventListener('click', e => { const b = e.target.closest('[data-
 main.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.rate) rateSheet(byId(b.dataset.rate));
+  else if (b.dataset.talk) commentSheet(byId(b.dataset.talk));
   else if ('add' in b.dataset) addSheet();
   else if ('next' in b.dataset) advance();
   else if ('skip' in b.dataset) finale();
@@ -148,6 +152,26 @@ function rateSheet(s) {
     if (v.build === 1 && hatchOnce('klinke')) return;
     const k = matchEgg(`${s.name} ${s.contents}`, ['cowboy', 'access']); if (k) hatchOnce(k);
   }); };
+}
+function commentSheet(s) {
+  if (!s) return;
+  sheet('comments', `<h2>${esc(s.name)}</h2><p class="by" style="margin-top:-10px">by ${esc(s.maker)}</p><ul class="talks" data-for="${s.id}" aria-live="polite"></ul><form style="display:grid;gap:12px">
+    ${localStorage.mwName ? '' : '<label>Your name<input type="text" name="n" maxlength="40" required autocomplete="nickname"></label>'}
+    <label>Your comment<textarea name="body" maxlength="240" required placeholder="Too much mayo. Not enough mom."></textarea></label><button class="btn red">Post it</button></form>`);
+  paintComments();
+  const f = dlg.querySelector('form'), list = dlg.querySelector('.talks');
+  f.onsubmit = e => { e.preventDefault(); const body = f.elements.body.value.trim(), n = localStorage.mwName || f.elements.n.value.trim(); if (!body || !n) return; busy(f.querySelector('.btn'), async () => {
+    await api('comment', { id: s.id, body, name: n }); f.elements.body.value = ''; beep(620, .1, 'triangle');
+    if (!localStorage.mwName) { localStorage.mwName = n; paintName(); f.elements.n.closest('label').remove(); }
+    list.lastElementChild?.scrollIntoView({ block: 'nearest' });
+  }); };
+  list.onclick = e => { const b = e.target.closest('[data-del]'); if (b && confirm('Delete this comment?')) busy(b, () => api('uncomment', { id: b.dataset.del, pin: sessionStorage.mwPin })); };
+}
+// Only the list repaints when news arrives, so a half-typed comment survives.
+function paintComments() {
+  const list = dlg.querySelector('.talks'), s = byId(list.dataset.for);
+  if (!s) { dlg.close(); return toast('That sandwich is gone. Somebody ate it.'); }
+  list.innerHTML = s.comments.length ? s.comments.map(c => `<li><b>${esc(c.name)}</b>${c.me || sessionStorage.mwPin ? `<button class="linkish" data-del="${c.id}">Delete</button>` : ''}<p>${esc(c.body)}</p></li>`).join('') : '<li>No comments yet. Say what everyone’s thinking.</li>';
 }
 // Asked once, on the first visit. Sandwiches and high scores all use it from then on.
 const paintName = () => { const n = localStorage.mwName; $('#who').innerHTML = n ? `Playing as ${esc(n)}. <u>Change</u>` : '<u>Set your name</u>'; };
@@ -228,7 +252,7 @@ function board() {
   const block = i => { const r = top[i]; if (!r) return '<span></span>'; const s = byId(r.id); return `<div class="p${i + 1}">${pic(s)}<p>${esc(s.name)}<br>by ${esc(s.maker)}</p><span class="step">${i + 1}</span></div>`; };
   main.innerHTML = `<h2 style="font-size:clamp(36px,9vw,64px);text-align:center">${top[0] ? `All hail ${esc(byId(top[0].id).name)}` : 'No votes, no winner'}</h2><div class="podium">${block(1)}${block(0)}${block(2)}</div>
   <ul class="awards">${awards.map(a => { const s = byId(a.id); return `<li><b>${awardName(a.key)}</b><span>${esc(s ? `${s.name} by ${s.maker}` : a.person)}</span><span>${awardLine(a)}</span></li>`; }).join('')}</ul>
-  <div class="scroll"><table class="board"><thead><tr><th></th><th>Sandwich</th><th>Overall</th>${['Looks', 'Taste', 'Build', 'Nerve', 'Mom'].map(t => `<th>${t}</th>`).join('')}<th>Votes</th></tr></thead><tbody>${ranking.map((r, i) => { const s = byId(r.id); return `<tr><td>${r.votes ? i + 1 : ''}</td><td><b>${esc(s.name)}</b><br>${esc(s.maker)}</td><td><b>${r.votes ? r.overall.toFixed(1) : 'None'}</b></td>${RUBRICS.map(q => `<td>${r.votes ? r.avg[q.k].toFixed(1) : ''}</td>`).join('')}<td>${r.votes}</td></tr>`; }).join('')}</tbody></table></div>
+  <div class="scroll"><table class="board"><thead><tr><th></th><th>Sandwich</th><th>Overall</th>${['Looks', 'Taste', 'Build', 'Nerve', 'Mom'].map(t => `<th>${t}</th>`).join('')}<th>Votes</th></tr></thead><tbody>${ranking.map((r, i) => { const s = byId(r.id); return `<tr><td>${r.votes ? i + 1 : ''}</td><td><b>${esc(s.name)}</b><br>${esc(s.maker)}<br><button class="linkish" data-talk="${s.id}">${s.comments.length ? plural(s.comments.length, 'comment') : 'Add a comment'}</button></td><td><b>${r.votes ? r.overall.toFixed(1) : 'None'}</b></td>${RUBRICS.map(q => `<td>${r.votes ? r.avg[q.k].toFixed(1) : ''}</td>`).join('')}<td>${r.votes}</td></tr>`; }).join('')}</tbody></table></div>
   <p style="text-align:center"><button class="btn" data-replay>Replay the ceremony</button></p>`;
 }
 

@@ -67,3 +67,15 @@ create or replace view mw_top with (security_invoker = true) as
   ) t where place <= 10;
 revoke all on mw_top from anon, authenticated;
 grant select on mw_top to service_role;
+
+-- Comments on sandwiches. They go when the sandwich goes.
+create table if not exists mw_comments (
+  id uuid primary key default gen_random_uuid(),
+  sandwich_id uuid not null references mw_sandwiches(id) on delete cascade,
+  voter text not null references mw_players(voter) on delete cascade,
+  body text not null check (char_length(body) between 1 and 240),
+  at timestamptz not null default now()
+);
+create index if not exists mw_comments_sandwich on mw_comments (sandwich_id, at);
+alter table mw_comments enable row level security;
+grant all on mw_comments to service_role;

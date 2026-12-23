@@ -3,7 +3,7 @@ import { RUBRICS, validScores, results, arcade, validGameScore, GAME_MAX } from 
 
 const URL_ = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_SANDWICHES = 150, MAX_PHOTO = 900_000;
+const MAX_SANDWICHES = 150, MAX_PHOTO = 900_000, MAX_COMMENTS = 200;
 
 class Oops extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
@@ -37,6 +37,12 @@ async function state(me) {
   const ratings = sandwiches.length
     ? await db(`mw_ratings?select=sandwich_id,voter,${RUBRICS.join()},mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.round}&limit=10000`)
     : [];
+  // Oldest first, but if there are ever too many, it's the oldest that drop off.
+  const said = sandwiches.length
+    ? (await db(`mw_comments?select=id,sandwich_id,voter,body,mw_players(name),mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.round}&order=at.desc&limit=1000`)).reverse()
+    : [];
+  const comments = {};
+  for (const c of said) (comments[c.sandwich_id] ||= []).push({ id: c.id, name: c.mw_players.name, body: c.body, me: !!me && c.voter === me });
   const mine = {}, votes = {};
   for (const r of ratings) {
     votes[r.sandwich_id] = (votes[r.sandwich_id] || 0) + 1;
@@ -47,7 +53,7 @@ async function state(me) {
     arcade: { ...arcade(top, me), best: Object.fromEntries(own.map(o => [o.game, o.score])) },
     judges: new Set(ratings.map(r => r.voter)).size,
     // Device ids are the only thing proving who you are, so they never leave the server.
-    sandwiches: sandwiches.map(({ owner, ...s }, i) => ({ ...s, no: i + 1, votes: votes[s.id] || 0, own: !!me && owner === me })),
+    sandwiches: sandwiches.map(({ owner, ...s }, i) => ({ ...s, no: i + 1, votes: votes[s.id] || 0, comments: comments[s.id] || [], own: !!me && owner === me })),
   };
   // Scores stay secret until the host crowns a winner.
   if (st.phase === 'closed') {
@@ -88,6 +94,23 @@ const actions = {
     }
     await db(`mw_sandwiches?id=eq.${s.id}`, { method: 'DELETE' });
     if (s.photo_id) await db(`mw_photos?id=eq.${s.photo_id}`, { method: 'DELETE' });
+  },
+  // Open even after judging closes: arguing about the result is half the fun.
+  async comment(b, me) {
+    const body = text(b.body, 240), name = text(b.name, 40);
+    if (!body) throw new Oops(400, 'Say something first.');
+    if (!name) throw new Oops(400, 'What should we call you?');
+    const { s } = await inThisRound(b.id);
+    if ((await db(`mw_comments?sandwich_id=eq.${s.id}&select=id`)).length >= MAX_COMMENTS) throw new Oops(409, 'This sandwich has heard enough.');
+    await db('mw_players?on_conflict=voter', { method: 'POST', body: { voter: me, name }, prefer: 'resolution=merge-duplicates,return=minimal' });
+    await db('mw_comments', { method: 'POST', body: { sandwich_id: s.id, voter: me, body }, prefer: 'return=minimal' });
+  },
+  async uncomment(b, me) {
+    if (!UUID.test(b.id || '')) throw new Oops(400, 'No such comment.');
+    const [c] = await db(`mw_comments?id=eq.${b.id}&select=id,voter`);
+    if (!c) return;
+    if (c.voter !== me && !isHost(b.pin)) throw new Oops(403, 'Only whoever wrote it or the host can delete a comment.');
+    await db(`mw_comments?id=eq.${c.id}`, { method: 'DELETE' });
   },
   async player(b, me) {
     const name = text(b.name, 40), eggs = Math.max(0, Math.min(14, Math.trunc(Number(b.eggs)) || 0));
