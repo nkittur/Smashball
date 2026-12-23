@@ -1,7 +1,7 @@
 // The fourteen minigames. Each make(G) returns { draw, update?, down?, move?, up?, key? } and talks to the page only through G:
 // G.W/G.H (size; W is always 360), G.add(points, x, y), G.pop(text, x, y), G.end(), G.beep(...), G.img(name).
 // No DOM in here, so games.test.js can play them with bots.
-import { raisins } from './maze.js?v=0c30e9036d';
+import { raisins } from './maze.js?v=83a7d22e8c';
 const TAU = Math.PI * 2, INK = '#2a1a12', RED = '#d7261e', CREAM = '#fffdf6', CRUST = '#c77d33', LEAF = '#7fae3d', YEL = '#ffdf5d', PINK = '#f28c9c';
 const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b, c, d) => Math.hypot(a - c, b - d);

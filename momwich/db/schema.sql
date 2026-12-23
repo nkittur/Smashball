@@ -1,9 +1,10 @@
-create table if not exists mw_state (
-  id int primary key default 1 check (id = 1),
-  round int not null default 1,
+-- One row per bracket: its own sandwiches, its own judging, its own winners. mw_sandwiches.round is the bracket id.
+create table if not exists mw_brackets (
+  id int primary key,
+  name text not null check (char_length(name) between 1 and 40),
   phase text not null default 'open' check (phase in ('open','closed'))
 );
-insert into mw_state (id) values (1) on conflict do nothing;
+insert into mw_brackets (id, name) values (1, 'Bracket 1') on conflict do nothing;
 
 create table if not exists mw_photos (
   id uuid primary key default gen_random_uuid(),
@@ -41,12 +42,12 @@ create table if not exists mw_players (
 );
 
 -- Only the server (service role) may touch these. RLS on + no policies = locked.
-alter table mw_state enable row level security;
+alter table mw_brackets enable row level security;
 alter table mw_photos enable row level security;
 alter table mw_sandwiches enable row level security;
 alter table mw_ratings enable row level security;
 alter table mw_players enable row level security;
-grant all on mw_state, mw_photos, mw_sandwiches, mw_ratings, mw_players to service_role;
+grant all on mw_brackets, mw_photos, mw_sandwiches, mw_ratings, mw_players to service_role;
 
 -- Minigame high scores: one row per device per game, best score only. They outlive rounds.
 create table if not exists mw_scores (

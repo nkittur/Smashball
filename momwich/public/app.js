@@ -1,6 +1,6 @@
-import { esc, sandwichArt } from './art.js?v=0c30e9036d';
-import { beep, tune, fanfare, drumroll, confetti, soundOn, setSound } from './fx.js?v=0c30e9036d';
-import { EGGS, KEYS, found, hatch, hatchOnce, matchEgg, connect, boardRows, closeEgg, sneakRaisins, WIENER } from './eggs.js?v=0c30e9036d';
+import { esc, sandwichArt } from './art.js?v=83a7d22e8c';
+import { beep, tune, fanfare, drumroll, confetti, soundOn, setSound } from './fx.js?v=83a7d22e8c';
+import { EGGS, KEYS, found, hatch, hatchOnce, matchEgg, connect, boardRows, closeEgg, sneakRaisins, WIENER } from './eggs.js?v=83a7d22e8c';
 
 const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg');
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
@@ -15,23 +15,26 @@ const RUBRICS = [
 ];
 const FEUD = { feud: 'Started the Most Fights', eggs: 'Egg Goblin' };
 const awardName = k => FEUD[k] || RUBRICS.find(r => r.k === k).award;
+// Which bracket you're looking at. 0 means whichever one is being judged right now.
+let cur = +(new URLSearchParams(location.search).get('b') || localStorage.mwBracket) || 0;
+const seen = { all: () => (localStorage.mwSeen || '').split(',').filter(Boolean), has: () => seen.all().includes(String(S.round)), set(on) { localStorage.mwSeen = [...seen.all().filter(x => x !== String(S.round)), ...(on ? [S.round] : [])].join(); } };
 let S = null, raw = '', step = -1, showing = null, timers = [];
 
 /* ---------- talking to the kitchen ---------- */
 async function api(action, body) {
-  let r;
+  let r; const want = cur;
   try {
-    r = await fetch(`/api/${action}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': me }, body: JSON.stringify(body) } : { headers: { 'X-Device': me } });
+    r = await fetch(`/api/${action}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device': me, 'X-Bracket': want }, body: JSON.stringify(body) } : { headers: { 'X-Device': me, 'X-Bracket': want } });
   } catch { throw new Error('No signal in the kitchen. Check your connection.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Something burned. Try again.');
-  accept(body ? j.state : j);
+  if (want === cur) accept(body ? j.state : j); // they may have switched brackets while we waited
   return j;
 }
 function accept(st) {
   const s = JSON.stringify(st); if (s === raw) return;
-  const was = S; raw = s; S = st;
-  if (st.phase === 'open') { localStorage.removeItem('mwSeen'); step = -1; stopShow(); }
+  const was = S?.round === st.round ? S : null; if (S && !was) { stopShow(); step = -1; } raw = s; S = st; cur = st.round;
+  if (st.phase === 'open') { if (seen.has()) seen.set(false); step = -1; stopShow(); }
   else if (was?.phase === 'open' && dlg.open && !['host', 'name', 'comments'].includes(dlg.dataset.kind) && $('#stage').hidden) { dlg.close(); toast('Judging is closed. Envelope time!'); }
   render(); if (dlg.open && dlg.dataset.kind === 'comments') paintComments();
 }
@@ -54,8 +57,18 @@ const byId = id => S.sandwiches.find(s => s.id === id);
 // The newest comment, and the way in to the rest.
 const talk = s => { const c = s.comments.at(-1); return `<button class="talk" data-talk="${s.id}">${c ? `<span class="last"><b>${esc(c.name)}</b> ${esc(c.body)}</span>` : ''}<u>${c ? (s.comments.length > 1 ? `See all ${s.comments.length} comments` : 'Reply') : 'Add a comment'}</u></button>`; };
 
+function go(id) {
+  if (id === cur) return;
+  cur = id; localStorage.mwBracket = id; main.innerHTML = '<p class="loading">Slicing the bread…</p>'; paintBrackets(); poll();
+}
+function paintBrackets() {
+  const n = $('#brackets'); n.hidden = S.brackets.length < 2;
+  n.innerHTML = S.brackets.map(b => `<button data-b="${b.id}" aria-pressed="${b.id === cur}"><b>${esc(b.name)}</b><span>${b.phase === 'open' ? 'Judging now' : 'Winners are in'}</span></button>`).join('');
+}
+$('#brackets').onclick = e => { const b = e.target.closest('[data-b]'); if (b) go(+b.dataset.b); };
+
 function render() {
-  renderArcade();
+  renderArcade(); paintBrackets();
   const open = S.phase === 'open';
   $('#open-sign').textContent = signText(); $('#open-sign').classList.toggle('closed', !open);
   $('#add').hidden = !open;
@@ -74,7 +87,7 @@ function render() {
 let arcadeRaw = '';
 function renderArcade() {
   const { boards, overall, best, you } = S.arcade, now = JSON.stringify(S.arcade); if (now === arcadeRaw) return; arcadeRaw = now;
-  $('#arcade').innerHTML = `<h2>High scores</h2><p>14 games, about 30 seconds each. Best scores stay up from round to round.</p><div class="boards">
+  $('#arcade').innerHTML = `<h2>High scores</h2><p>14 games, about 30 seconds each. Best scores count across every bracket.</p><div class="boards">
     <div class="hscard all"><h3>Overall champions</h3>${overall.length ? `${boardRows(overall, 10, you, p => `${p.points} pts`)}<p class="fine">First place in a game is worth 10 points, second 9, down to 1 for tenth.</p>` : '<p class="hs-none">Nobody has played yet.</p>'}</div>
     ${KEYS.map(k => `<div class="hscard"><h3>${EGGS[k].name}</h3>${boardRows(boards[k], 3, best[k] || 0)}<div class="foot"><span></span><button class="btn red" data-play="${k}" aria-label="Play ${EGGS[k].name}">Play</button></div></div>`).join('')}</div>`;
 }
@@ -86,7 +99,7 @@ main.addEventListener('click', e => {
   else if ('add' in b.dataset) addSheet();
   else if ('next' in b.dataset) advance();
   else if ('skip' in b.dataset) finale();
-  else if ('replay' in b.dataset) { step = -1; showing = null; localStorage.removeItem('mwSeen'); render(); scrollTo({ top: 0 }); }
+  else if ('replay' in b.dataset) { step = -1; showing = null; seen.set(false); render(); scrollTo({ top: 0 }); }
 });
 
 /* ---------- sheets ---------- */
@@ -183,7 +196,7 @@ function nameSheet() {
   }); };
 }
 function shareSheet() {
-  const url = location.origin;
+  const url = location.origin + (S?.brackets.length > 1 ? `/?b=${cur}` : '');
   sheet('share', `<h2>Get people in here</h2><p>Scan it, or type it in. No account, no app store.</p><img class="qr" src="/qr.svg" alt="QR code for momwich.vercel.app"><p class="url">${esc(location.host)}</p><div class="row"><button class="btn red" data-send>${navigator.share ? 'Send the link' : 'Copy the link'}</button></div>`);
   dlg.querySelector('[data-send]').onclick = async () => {
     try { if (navigator.share) await navigator.share({ title: 'MOMWICH', text: 'Come judge my sandwich. And your mom.', url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') toast(`Copy this: ${url}`); }
@@ -203,14 +216,19 @@ function hostSheet() {
     return;
   }
   const open = S.phase === 'open';
-  sheet('host', `<h2>Host controls</h2><p>Round ${S.round}. ${open ? 'Judging is open.' : 'Judging is closed and the winners are out.'}</p>
+  sheet('host', `<h2>Host controls</h2><p>You’re running <b>${esc(S.name)}</b>. ${open ? 'Judging is open.' : 'Judging is closed and the winners are out.'}</p>
     ${open ? '<button class="btn red" data-do="close">End judging and crown the winners</button>' : '<button class="btn" data-do="reopen">Reopen judging</button>'}
-    <button class="btn" data-do="next">Start a new round</button>
+    <form class="row" data-rename><input type="text" name="name" maxlength="40" required aria-label="Bracket name" value="${esc(S.name)}" style="flex:1 1 170px"><button class="btn">Rename</button></form>
+    <h3>Add another bracket</h3><p>For a separate group of sandwiches, with its own judging and winners. This one stays put.</p>
+    <form class="row" data-new><input type="text" name="name" maxlength="40" required aria-label="New bracket name" placeholder="Grilled cheese" style="flex:1 1 170px"><button class="btn red">Add bracket</button></form>
+    ${S.brackets.length > 1 && !S.sandwiches.length ? '<button class="linkish" data-do="drop">Delete this empty bracket</button>' : ''}
     ${S.sandwiches.length ? `<h3>Remove a sandwich</h3><ul class="eggs">${S.sandwiches.map(s => `<li>No. ${s.no}, ${esc(s.name)}<button class="linkish" data-rm="${s.id}">Remove</button></li>`).join('')}</ul>` : ''}
     <h3>Wipe a leaderboard</h3><div class="row"><select aria-label="Game">${KEYS.map(k => `<option value="${k}">${EGGS[k].name}</option>`).join('')}</select><button class="btn" data-clear>Wipe scores</button></div>`);
   dlg.querySelector('[data-clear]').onclick = e => { const k = dlg.querySelector('select').value; if (confirm(`Wipe every ${EGGS[k].name} high score? This can’t be undone.`)) busy(e.target, async () => { await api('host', { pin, do: 'clearscores', game: k }); toast('Wiped.'); }); };
-  const ask = { close: 'End judging for everyone and start the ceremony?', reopen: 'Reopen judging? Results hide again.', next: 'Start a new round with an empty deli case? This round’s sandwiches and results will no longer show in the app.' };
-  dlg.querySelectorAll('[data-do]').forEach(b => { b.onclick = () => { if (confirm(ask[b.dataset.do])) busy(b, async () => { await api('host', { pin, do: b.dataset.do }); dlg.close(); scrollTo({ top: 0 }); }); }; });
+  const ask = { close: 'End judging for everyone and start the ceremony?', reopen: 'Reopen judging? Results hide again.', drop: 'Delete this empty bracket?' };
+  dlg.querySelectorAll('[data-do]').forEach(b => { b.onclick = () => { if (confirm(ask[b.dataset.do])) busy(b, async () => { await api('host', { pin, do: b.dataset.do }); localStorage.mwBracket = cur; dlg.close(); scrollTo({ top: 0 }); }); }; });
+  dlg.querySelector('[data-rename]').onsubmit = e => { e.preventDefault(); busy(e.target.querySelector('.btn'), async () => { await api('host', { pin, do: 'rename', name: e.target.elements.name.value }); hostSheet(); toast('Renamed.'); }); };
+  dlg.querySelector('[data-new]').onsubmit = e => { e.preventDefault(); busy(e.target.querySelector('.btn'), async () => { await api('host', { pin, do: 'new', name: e.target.elements.name.value }); localStorage.mwBracket = cur; dlg.close(); scrollTo({ top: 0 }); toast(`${S.name} is open.`); }); };
   dlg.querySelectorAll('[data-rm]').forEach(b => { b.onclick = () => { const s = byId(b.dataset.rm); if (s && confirm(`Remove ${s.name}?`)) busy(b, async () => { await api('remove', { id: s.id, pin }); hostSheet(); }); }; });
 }
 
@@ -222,7 +240,7 @@ function script() {
 const stopShow = () => { timers.forEach(clearTimeout); timers = []; showing = null; };
 const awardLine = a => a.key === 'eggs' ? `${a.value} of 14 games played` : a.key === 'feud' ? 'Nobody could agree on this one' : `${a.value.toFixed(1)} out of 10`;
 function renderShow() {
-  if (localStorage.mwSeen === String(S.round)) return board();
+  if (seen.has()) return board();
   if (step >= 0) return; // mid-ceremony: don't let a refresh spoil the reveal
   main.innerHTML = `<section class="show"><h2>The votes are in</h2><p>${plural(S.judges, 'judge')} tasted, squinted and thought about your mom.</p><button class="btn red" data-next>Open the envelope</button><button class="linkish" data-skip>Skip to the results</button></section>`;
 }
@@ -243,7 +261,7 @@ function advance() {
     else { tune([523, 659, 784, 1047], .1); confetti(35); }
   }, champ ? 2600 : 1400));
 }
-function finale() { stopShow(); localStorage.mwSeen = S.round; step = -1; board(); scrollTo({ top: 0 }); }
+function finale() { stopShow(); seen.set(true); step = -1; board(); scrollTo({ top: 0 }); }
 function board() {
   const { ranking, awards } = S.results, top = ranking.filter(r => r.votes);
   const block = i => { const r = top[i]; if (!r) return '<span></span>'; const s = byId(r.id); return `<div class="p${i + 1}">${pic(s)}<p>${esc(s.name)}<br>by ${esc(s.maker)}</p><span class="step">${i + 1}</span></div>`; };
@@ -283,5 +301,5 @@ let idle; const wake = () => { clearTimeout(idle); idle = setTimeout(() => { if 
 ['pointerdown', 'keydown', 'scroll'].forEach(t => addEventListener(t, wake, { passive: true })); wake();
 $('#who').onclick = nameSheet; paintName();
 if (!localStorage.mwName) nameSheet();
-window.mwUp = true; if (/[?&]fresh=/.test(location.search)) history.replaceState(null, '', '/');
+window.mwUp = true; if (/[?&](fresh|b)=/.test(location.search)) { if (cur) localStorage.mwBracket = cur; history.replaceState(null, '', '/'); }
 sneakRaisins(); poll();

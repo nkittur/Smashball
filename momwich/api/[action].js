@@ -21,25 +21,28 @@ async function db(path, { method = 'GET', body, prefer } = {}) {
 const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const sha = s => createHash('sha256').update(String(s)).digest();
 const isHost = pin => !!process.env.HOST_PIN && timingSafeEqual(sha(text(pin, 60).toLowerCase()), sha(process.env.HOST_PIN));
-const contest = async () => (await db('mw_state?id=eq.1'))[0];
+const brackets = () => db('mw_brackets?order=id');
+// The one they asked for, or else the newest one still being judged.
+const choose = (all, id) => all.find(b => b.id === id) || all.findLast(b => b.phase === 'open') || all.at(-1);
 
-async function inThisRound(id) {
+async function sandwich(id) {
   if (!UUID.test(id || '')) throw new Oops(400, 'That is not a sandwich.');
-  const [[s], st] = await Promise.all([db(`mw_sandwiches?id=eq.${id}&select=id,round,owner,photo_id`), contest()]);
-  if (!s || s.round !== st.round) throw new Oops(404, 'That sandwich is gone. Somebody ate it.');
+  const [[s], all] = await Promise.all([db(`mw_sandwiches?id=eq.${id}&select=id,round,owner,photo_id`), brackets()]);
+  const st = s && all.find(b => b.id === s.round);
+  if (!st) throw new Oops(404, 'That sandwich is gone. Somebody ate it.');
   return { s, st };
 }
 const mustBeOpen = st => { if (st.phase !== 'open') throw new Oops(409, 'Judging is closed. The crumbs have settled.'); };
 
-async function state(me) {
-  const [st, top, own] = await Promise.all([contest(), db('mw_top'), me ? db(`mw_scores?voter=eq.${me}&select=game,score`) : []]);
-  const sandwiches = await db(`mw_sandwiches?round=eq.${st.round}&order=created_at&select=id,name,maker,contents,photo_id,owner`);
+async function state(me, want) {
+  const [all, top, own] = await Promise.all([brackets(), db('mw_top'), me ? db(`mw_scores?voter=eq.${me}&select=game,score`) : []]);
+  const st = choose(all, want), sandwiches = await db(`mw_sandwiches?round=eq.${st.id}&order=created_at&select=id,name,maker,contents,photo_id,owner`);
   const ratings = sandwiches.length
-    ? await db(`mw_ratings?select=sandwich_id,voter,${RUBRICS.join()},mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.round}&limit=10000`)
+    ? await db(`mw_ratings?select=sandwich_id,voter,${RUBRICS.join()},mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.id}&limit=10000`)
     : [];
   // Oldest first, but if there are ever too many, it's the oldest that drop off.
   const said = sandwiches.length
-    ? (await db(`mw_comments?select=id,sandwich_id,voter,body,mw_players(name),mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.round}&order=at.desc&limit=1000`)).reverse()
+    ? (await db(`mw_comments?select=id,sandwich_id,voter,body,mw_players(name),mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.id}&order=at.desc&limit=1000`)).reverse()
     : [];
   const comments = {};
   for (const c of said) (comments[c.sandwich_id] ||= []).push({ id: c.id, name: c.mw_players.name, body: c.body, me: !!me && c.voter === me });
@@ -49,7 +52,7 @@ async function state(me) {
     if (me && r.voter === me) mine[r.sandwich_id] = Object.fromEntries(RUBRICS.map(k => [k, r[k]]));
   }
   const out = {
-    round: st.round, phase: st.phase, mine,
+    round: st.id, name: st.name, phase: st.phase, brackets: all, mine,
     arcade: { ...arcade(top, me), best: Object.fromEntries(own.map(o => [o.game, o.score])) },
     judges: new Set(ratings.map(r => r.voter)).size,
     // Device ids are the only thing proving who you are, so they never leave the server.
@@ -65,11 +68,11 @@ async function state(me) {
 }
 
 const actions = {
-  async add(b, me) {
-    const st = await contest(); mustBeOpen(st);
+  async add(b, me, want) {
+    const st = choose(await brackets(), want); mustBeOpen(st);
     const name = text(b.name, 60), maker = text(b.maker, 40), contents = text(b.contents, 240);
     if (!name || !maker) throw new Oops(400, 'A sandwich needs a name and a maker.');
-    const all = await db(`mw_sandwiches?round=eq.${st.round}&select=id`);
+    const all = await db(`mw_sandwiches?round=eq.${st.id}&select=id`);
     if (all.length >= MAX_SANDWICHES) throw new Oops(409, 'The deli case is full.');
     let photo_id = null;
     if (b.photo) {
@@ -77,17 +80,17 @@ const actions = {
       if (!data || data.length > MAX_PHOTO || !/^\/9j\/[A-Za-z0-9+/]+=*$/.test(data)) throw new Oops(400, 'That photo did not work. Try another one.');
       [{ id: photo_id }] = await db('mw_photos?select=id', { method: 'POST', body: { data }, prefer: 'return=representation' });
     }
-    const [s] = await db('mw_sandwiches?select=id', { method: 'POST', body: { round: st.round, name, maker, contents, photo_id, owner: me }, prefer: 'return=representation' });
+    const [s] = await db('mw_sandwiches?select=id', { method: 'POST', body: { round: st.id, name, maker, contents, photo_id, owner: me }, prefer: 'return=representation' });
     return { id: s.id };
   },
   async rate(b, me) {
     if (!validScores(b.scores)) throw new Oops(400, 'Every score needs to be 1 to 10.');
-    const { s, st } = await inThisRound(b.id); mustBeOpen(st);
+    const { s, st } = await sandwich(b.id); mustBeOpen(st);
     const scores = Object.fromEntries(RUBRICS.map(k => [k, b.scores[k]]));
     await db('mw_ratings?on_conflict=sandwich_id,voter', { method: 'POST', body: { sandwich_id: s.id, voter: me, ...scores, updated_at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=minimal' });
   },
   async remove(b, me) {
-    const { s, st } = await inThisRound(b.id);
+    const { s, st } = await sandwich(b.id);
     if (!isHost(b.pin)) {
       if (s.owner !== me) throw new Oops(403, 'Only its maker or the host can pull a sandwich.');
       mustBeOpen(st);
@@ -100,7 +103,7 @@ const actions = {
     const body = text(b.body, 240), name = text(b.name, 40);
     if (!body) throw new Oops(400, 'Say something first.');
     if (!name) throw new Oops(400, 'What should we call you?');
-    const { s } = await inThisRound(b.id);
+    const { s } = await sandwich(b.id);
     if ((await db(`mw_comments?sandwich_id=eq.${s.id}&select=id`)).length >= MAX_COMMENTS) throw new Oops(409, 'This sandwich has heard enough.');
     await db('mw_players?on_conflict=voter', { method: 'POST', body: { voter: me, name }, prefer: 'resolution=merge-duplicates,return=minimal' });
     await db('mw_comments', { method: 'POST', body: { sandwich_id: s.id, voter: me, body }, prefer: 'return=minimal' });
@@ -127,25 +130,37 @@ const actions = {
     await db('mw_scores?on_conflict=game,voter', { method: 'POST', body: row, prefer: 'resolution=ignore-duplicates,return=minimal' });
     await db(`mw_scores?game=eq.${b.game}&voter=eq.${me}&score=lt.${b.score}`, { method: 'PATCH', body: row });
   },
-  async host(b) {
+  async host(b, me, want) {
     if (!isHost(b.pin)) { await new Promise(r => setTimeout(r, 800)); throw new Oops(403, 'Wrong host code.'); }
     if (b.do === 'clearscores') {
       if (!Object.hasOwn(GAME_MAX, b.game)) throw new Oops(400, 'No such game.');
       return void await db(`mw_scores?game=eq.${b.game}`, { method: 'DELETE' });
     }
-    const st = await contest();
-    const patch = { check: null, close: { phase: 'closed' }, reopen: { phase: 'open' }, next: { phase: 'open', round: st.round + 1 } }[b.do];
-    if (patch === undefined) throw new Oops(400, 'Unknown host action.');
-    if (b.do === 'close' && !(await db(`mw_ratings?select=voter,mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.round}&limit=1`)).length)
+    const all = await brackets(), st = choose(all, want), name = text(b.name, 40);
+    if (b.do === 'check') return;
+    if (b.do === 'new') {
+      const id = all.at(-1).id + 1;
+      await db('mw_brackets', { method: 'POST', body: { id, name: name || `Bracket ${id}` }, prefer: 'return=minimal' });
+      return { bracket: id };
+    }
+    if (b.do === 'drop') {
+      if (all.length < 2) throw new Oops(409, 'You need at least one bracket.');
+      if ((await db(`mw_sandwiches?round=eq.${st.id}&select=id&limit=1`)).length) throw new Oops(409, 'There are sandwiches in there. Remove them first.');
+      return void await db(`mw_brackets?id=eq.${st.id}`, { method: 'DELETE' });
+    }
+    if (b.do === 'rename' && !name) throw new Oops(400, 'Give it a name.');
+    const patch = { close: { phase: 'closed' }, reopen: { phase: 'open' }, rename: { name } }[b.do];
+    if (!patch) throw new Oops(400, 'Unknown host action.');
+    if (b.do === 'close' && !(await db(`mw_ratings?select=voter,mw_sandwiches!inner(round)&mw_sandwiches.round=eq.${st.id}&limit=1`)).length)
       throw new Oops(409, 'Nobody has rated anything yet.');
-    if (patch) await db('mw_state?id=eq.1', { method: 'PATCH', body: patch });
+    await db(`mw_brackets?id=eq.${st.id}`, { method: 'PATCH', body: patch });
   },
 };
 
 export default async function handler(req, res) {
   try {
     const { action } = req.query;
-    const id = String(req.headers['x-device'] || ''), me = UUID.test(id) ? id.toLowerCase() : null;
+    const id = String(req.headers['x-device'] || ''), me = UUID.test(id) ? id.toLowerCase() : null, want = Number(req.headers['x-bracket']) || 0;
     if (req.method === 'GET' && action === 'photo') {
       if (!UUID.test(req.query.id || '')) throw new Oops(400, 'No such photo.');
       const [p] = await db(`mw_photos?id=eq.${req.query.id}&select=data`);
@@ -155,11 +170,11 @@ export default async function handler(req, res) {
       return res.status(200).send(Buffer.from(p.data, 'base64'));
     }
     res.setHeader('Cache-Control', 'no-store');
-    if (req.method === 'GET' && action === 'state') return res.status(200).json(await state(me));
+    if (req.method === 'GET' && action === 'state') return res.status(200).json(await state(me, want));
     if (req.method !== 'POST' || !Object.hasOwn(actions, action)) throw new Oops(404, 'Nothing on the menu here.');
     if (!me) throw new Oops(400, 'Missing device id.');
-    const out = await actions[action](req.body || {}, me);
-    return res.status(200).json({ ok: true, ...out, state: await state(me) });
+    const out = await actions[action](req.body || {}, me, want);
+    return res.status(200).json({ ok: true, ...out, state: await state(me, out?.bracket || want) });
   } catch (e) {
     if (!(e instanceof Oops)) console.error(e);
     return res.status(e.status || 500).json({ error: e instanceof Oops ? e.message : 'The kitchen is on fire. Try again in a second.' });
