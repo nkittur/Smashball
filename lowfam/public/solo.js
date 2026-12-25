@@ -1,6 +1,6 @@
 // Column A: the games you play alone. Each make(G) returns { s, draw, update, down?, move?, up?, key? } and talks to the page through G:
 // G.W/G.H (W is always 360), G.t, G.add(points, x, y), G.pop(text, x, y), G.end(message), G.beep(...). No DOM, so tests can play them.
-import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=21cb1f09a4';
+import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=88ff8ed28a';
 
 /* 1. Hai Karate: the aftershave so strong it came with self-defense instructions. */
 const karate = G => {
@@ -73,29 +73,35 @@ const eggrolls = G => {
 /* 3. Cat Man: lounge guitar, four frets, one very slow holiday crowd. */
 const N = { C: 523, D: 587, E: 659, F: 698, G: 784, B: 494 }, SONG = 'E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 E1 D1 D1 E1 D2 G2 E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 G1 G1 F1 D1 C4'.split(' ');
 const catman = G => {
-  const BPM = 138, LANE = { B: 0, C: 0, D: 1, E: 2, F: 3, G: 3 }, Y = G.H * .8, SP = 270, s = { notes: [], streak: 0, best: 0 }; let t = 1.6, flash = [0, 0, 0, 0], bass = 0, last = -1;
-  for (const n of SONG) { const L = +n.slice(1); let lane = LANE[n[0]]; if (lane === last && L <= 1 && Math.random() < .35) lane = (lane + pick([1, 3])) % 4; last = lane; s.notes.push({ t, lane, f: N[n[0]] }); t += L * 60 / BPM; }
+  // Everything runs on a beat clock. The song loops and gets faster every 16 beats, until five notes have gone by.
+  const BPS = 2.3, STEP = 16, UP = 1.08, LIVES = 5, LANE = { B: 0, C: 0, D: 1, E: 2, F: 3, G: 3 }, Y = G.H * .8, PX = 117, s = { notes: [], streak: 0, beat: 0, rate: 1, missed: 0, hits: 0 }; let at = 4, flash = [0, 0, 0, 0], bass = 0, last = -1, hurt = 0, level = 0;
+  const more = () => { const from = at; for (const n of SONG) { const L = +n.slice(1); let lane = LANE[n[0]]; if (lane === last && L <= 1 && Math.random() < .35) lane = (lane + pick([1, 3])) % 4; last = lane; s.notes.push({ b: at, lane, f: N[n[0]] }); at += L; } at = from + Math.ceil((at - from) / 4) * 4; };
+  more(); const late = n => (s.beat - n.b) / (BPS * s.rate); // seconds past the ring
   const tap = i => {
-    flash[i] = 1; const n = s.notes.filter(n => !n.hit && !n.miss && n.lane === i && Math.abs(n.t - G.t) < .17).sort((a, b) => Math.abs(a.t - G.t) - Math.abs(b.t - G.t))[0];
-    if (!n) { s.streak = 0; G.beep(110, .08, 'triangle', 0, 80); return; }
-    n.hit = true; s.streak++; const good = Math.abs(n.t - G.t) < .075, x = 45 + i * 90; G.add((good ? 3 : 2) + (s.streak >= 10 ? 1 : 0), x, Y - 40); if (s.streak % 10 === 0) G.pop(`${s.streak} in a row`, 180, G.H * .42); G.beep(n.f, .32, 'triangle', 0, n.f, .16); G.beep(n.f / 2, .25, 'sine', 0, n.f / 2, .08);
+    flash[i] = 1; const n = s.notes.filter(n => !n.hit && !n.miss && n.lane === i && Math.abs(late(n)) < .17).sort((a, b) => Math.abs(late(a)) - Math.abs(late(b)))[0];
+    if (!n) { s.streak = 0; G.add(-1, 45 + i * 90, Y - 40); G.beep(110, .08, 'triangle', 0, 80); return; } // so mashing every string doesn't pay
+    n.hit = true; s.hits++; s.streak++; const good = Math.abs(late(n)) < .075, x = 45 + i * 90; G.add((good ? 3 : 2) + (s.streak >= 10 ? 1 : 0), x, Y - 40); if (s.streak % 10 === 0) G.pop(`${s.streak} in a row`, 180, G.H * .42); G.beep(n.f, .32, 'triangle', 0, n.f, .16); G.beep(n.f / 2, .25, 'sine', 0, n.f / 2, .08);
   };
-  return { s, tap,
+  return { s, tap, late,
     update(dt) {
-      flash = flash.map(f => Math.max(0, f - dt * 5)); while (bass * 60 / BPM + 1.6 < G.t + .05 && bass < 66) { G.beep([131, 165, 196, 220, 175, 165, 147, 196][bass % 8], .2, 'sine', 0, 120, .1); if (bass % 2) G.beep(5000, .03, 'square', 0, 3000, .01); bass++; }
-      for (const n of s.notes) if (!n.hit && !n.miss && G.t - n.t > .17) { n.miss = true; s.streak = 0; }
-      if (s.notes.at(-1).t + .9 < G.t) { const h = s.notes.filter(n => n.hit).length; G.end(h === s.notes.length ? 'Every note. The lounge is on its feet.' : `${h} of ${s.notes.length} notes. The lounge nods politely.`); }
+      s.beat += dt * BPS * s.rate; flash = flash.map(f => Math.max(0, f - dt * 5)); hurt = Math.max(0, hurt - dt * 3);
+      const lv = Math.max(0, Math.floor((s.beat - 4) / STEP)); if (lv > level) { level = lv; s.rate = Math.min(4, UP ** lv); G.pop('Faster!', 180, G.H * .5); G.beep(600, .2, 'sine', 0, 1000, .08); }
+      while (bass + 4 < s.beat + .1) { G.beep([131, 165, 196, 220, 175, 165, 147, 196][bass % 8], .2, 'sine', 0, 120, .1); if (bass % 2) G.beep(5000, .03, 'square', 0, 3000, .01); bass++; }
+      for (const n of s.notes) if (!n.hit && !n.miss && late(n) > .17) { n.miss = true; s.streak = 0; hurt = 1; G.beep(140, .2, 'sawtooth', 0, 80, .05); if (++s.missed >= LIVES) return G.end(`Five missed notes. You hit ${s.hits}, at ${s.rate.toFixed(1)} times speed.`); }
+      s.notes = s.notes.filter(n => n.b > s.beat - 4); if (at - s.beat < 16) more();
     },
     down(x) { tap(clamp(Math.floor(x / 90), 0, 3)); },
     draw(g) {
       g.fillStyle = '#2b1238'; g.fillRect(0, 0, 360, G.H); g.fillStyle = 'rgba(255,220,150,.13)'; shape(g, [[150, 0], [210, 0], [330, G.H * .44], [30, G.H * .44]], 'rgba(255,220,150,.16)', null); lights(g, -10, 370, 58, G.t, 10, 10);
       // Cat Man himself
-      const bob = Math.sin(G.t * BPM / 60 * Math.PI) * 4, y = G.H * .25 + bob; g.save(); g.translate(180, y); limb(g, [[-34, 58], [-58, 74], [-66, 40 + bob * 2]], 9, '#4a4a55'); box(g, -32, 28, 64, 66, 18, '#7a1f4a'); shape(g, [[-10, 30], [0, 48], [10, 30]], PAPER, INK, 2);
+      const bob = Math.sin(s.beat * Math.PI) * 4, y = G.H * .25 + bob; g.save(); g.translate(180, y); limb(g, [[-34, 58], [-58, 74], [-66, 40 + bob * 2]], 9, '#4a4a55'); box(g, -32, 28, 64, 66, 18, '#7a1f4a'); shape(g, [[-10, 30], [0, 48], [10, 30]], PAPER, INK, 2);
       shape(g, [[-34, -14], [-32, -50], [-10, -32]], '#4a4a55'); shape(g, [[34, -14], [32, -50], [10, -32]], '#4a4a55'); oval(g, 0, 0, 38, 33, '#4a4a55'); oval(g, 0, 13, 16, 11, PAPER, null); shape(g, [[-5, 6], [5, 6], [0, 12]], PINK, INK, 2); box(g, -28, -14, 25, 15, 5, INK); box(g, 3, -14, 25, 15, 5, INK); g.strokeStyle = INK; g.lineWidth = 2; for (const d of [-1, 1]) for (const k of [0, 6]) { g.beginPath(); g.moveTo(d * 14, 12 + k); g.lineTo(d * 44, 8 + k * 2); g.stroke(); }
       santaHat(g, 0, -28, .8); g.rotate(-.35); limb(g, [[10, 66], [92, 66]], 8, WOOD); oval(g, -10, 66, 32, 24, GOLD); dot(g, -8, 66, 9, INK); limb(g, [[-46, 36], [-22, 62]], 10, '#7a1f4a'); limb(g, [[30, 48], [56, 66]], 10, '#7a1f4a'); g.restore();
       for (let i = 0; i < 4; i++) { g.fillStyle = `rgba(255,255,255,${.05 + (i % 2) * .05 + flash[i] * .25})`; g.fillRect(i * 90, G.H * .44, 90, G.H); }
       const C = [RED, GOLD, JADE, PINK]; g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, Y - 2, 360, 4); for (let i = 0; i < 4; i++) dot(g, 45 + i * 90, Y, 30 + flash[i] * 5, 'rgba(0,0,0,.35)', C[i], 5);
-      for (const n of s.notes) { const y = Y - (n.t - G.t) * SP; if (n.hit || y < G.H * .44 - 20 || y > G.H + 30) continue; g.globalAlpha = (n.miss ? .3 : 1) * clamp((y - G.H * .44 + 20) / 40, 0, 1); dot(g, 45 + n.lane * 90, y, 24, C[n.lane], INK, 4); dot(g, 38 + n.lane * 90, y - 8, 6, 'rgba(255,255,255,.6)', null); g.globalAlpha = 1; }
+      for (const n of s.notes) { const y = Y - (n.b - s.beat) * PX; if (n.hit || y < G.H * .44 - 20 || y > G.H + 30) continue; g.globalAlpha = (n.miss ? .3 : 1) * clamp((y - G.H * .44 + 20) / 40, 0, 1); dot(g, 45 + n.lane * 90, y, 24, C[n.lane], INK, 4); dot(g, 38 + n.lane * 90, y - 8, 6, 'rgba(255,255,255,.6)', null); g.globalAlpha = 1; }
+      if (hurt) { g.fillStyle = `rgba(212,42,42,${hurt * .3})`; g.fillRect(0, 0, 360, G.H); }
+      for (let i = 0; i < LIVES; i++) dot(g, 132 + i * 24, G.H - 30, 8, i < LIVES - s.missed ? GOLD : 'rgba(0,0,0,.5)', INK, 3); // misses left
     } };
 };
 
@@ -267,7 +273,7 @@ const van = G => {
 export const SOLO = {
   karate: { make: karate, secs: 30, name: 'Hai Karate', tag: 'One splash and the aunties can’t resist', how: 'You put on too much. Tap the left or right side to chop away the smooches. Let the kids with presents through. Three kisses and you’re done.', max: 500 },
   eggrolls: { make: eggrolls, secs: 30, name: 'Peanut Butter Egg Rolls', tag: 'The Cathay House secret', how: 'Hold to squirt peanut butter while an egg roll is under the nozzle. Let go before it passes. Spills cost you.', max: 500 },
-  catman: { make: catman, name: 'Cat Man Live', tag: 'Tonight only, in the lounge', how: 'Tap each string as the note lands on its ring. Ten in a row earns extra.', max: 300 },
+  catman: { make: catman, name: 'Cat Man Live', tag: 'Tonight only, in the lounge', how: 'Tap each string as the note lands on its ring. It keeps getting faster. Miss five notes and the set’s over.', max: 5000 },
   neckbeard: { make: neckbeard, secs: 30, name: 'Neckbeards', tag: 'Christmas photo in thirty seconds', how: 'Drag the razor to shave every neck clean before the family photo. Go around the holly. It’s festive.', max: 6000 },
   cleanroom: { make: cleanroom, secs: 30, name: 'Clean Room', tag: 'The band. Also an instruction.', how: 'Laundry keeps landing on the drum kit. Hit the drum to knock it off, and don’t hit an empty one.', max: 700 },
   bao: { make: bao, secs: 30, name: 'Char Siu Bao', tag: 'Pinch, turn, pinch', how: 'Tap when the fingers reach the gold mark to pinch a pleat. Close the bun, start the next one. It speeds up.', max: 1000 },

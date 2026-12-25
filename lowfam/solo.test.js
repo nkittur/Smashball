@@ -5,7 +5,7 @@ const D = 1 / 60;
 const BOT = {
   karate: (m, G, f) => { if (f % 4) return; const o = m.s.foes.find(o => !o.out && !o.kid && Math.abs(o.x - 180) < 76); if (o && !m.s.foes.some(k => k.kid && !k.out && k.d === o.d && Math.abs(k.x - 180) < Math.abs(o.x - 180))) m.hit(o.d); },
   eggrolls: (m) => { m.s.rolls.some(r => Math.abs(r.x - m.NX) < r.w / 2 - 4) ? m.down() : m.up(); },
-  catman: (m, G) => { for (const n of m.s.notes) if (!n.hit && !n.miss && Math.abs(n.t - G.t) < .02) m.tap(n.lane); },
+  catman: (m, G) => { if (G.t < 45) for (const n of m.s.notes) if (!n.hit && !n.miss && Math.abs(m.late(n)) < .03) m.tap(n.lane); },
   neckbeard: (m, G, f) => { if (f % 5) return; const h = m.s.hairs[0]; if (h) { m.down(h.x, h.y); m.up(); } },
   cleanroom: (m, G, f) => { if (f % 14) return; const i = m.s.P.findIndex(p => p.junk); if (i >= 0) m.bang(i); },
   bao: m => { if (Math.abs(m.s.gap()) < .06) m.down(); },
@@ -22,5 +22,12 @@ function run(k, bot, H) {
 for (const k of Object.keys(SOLO)) test(`${k} plays at every screen height and stays short`, t => {
   const got = [514, 620, 700, 800].map(H => run(k, BOT[k], H)), idle = run(k, null, 700);
   t.diagnostic(`${k}: bot ${got.map(g => `${g.score} in ${g.secs.toFixed(0)}s`).join(', ')}; doing nothing: ${idle.score}`);
-  for (const g of got) { assert.ok(g.ended); assert.ok(g.secs <= 35); assert.ok(g.score > 15, `only ${g.score}`); assert.ok(g.score <= SOLO[k].max); assert.ok(g.score > idle.score * 1.5); }
+  for (const g of got) { assert.ok(g.ended); if (k !== 'catman') assert.ok(g.secs <= 35); assert.ok(g.score > 15, `only ${g.score}`); assert.ok(g.score <= SOLO[k].max); assert.ok(g.score > idle.score * 1.5); }
+});
+
+test('Cat Man speeds up, loops, ends on the fifth miss, and mashing does not pay', () => {
+  const go = bot => { let over = false; const G = { W: 360, H: 640, t: 0, score: 0, add(n) { G.score = Math.max(0, G.score + n); }, pop() {}, beep() {}, end() { over = true; } }, m = SOLO.catman.make(G); for (let f = 0; !over && f < 6000; f++) { G.t += 1 / 60; m.update(1 / 60); if (!over) bot(m, G, f); } return { m, G, over }; };
+  const idle = go(() => {}); assert.ok(idle.over && idle.m.s.missed === 5 && idle.G.t < 8);
+  const pro = go(m => { for (const n of m.s.notes) if (!n.hit && !n.miss && Math.abs(m.late(n)) < .05) m.tap(n.lane); }); assert.ok(!pro.over && pro.m.s.rate > 2, 'keeps going past one song');
+  const mash = go((m, G, f) => { if (f % 6 === 0) for (let i = 0; i < 4; i++) m.tap(i); }); assert.ok(mash.G.score < 60, `mashing scored ${mash.G.score}`);
 });
