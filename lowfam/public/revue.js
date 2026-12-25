@@ -1,7 +1,7 @@
 // The Four Brothers Revue: dress them, teach them eight moves, put on the show.
-import { beep, confetti } from './fx.js?v=23811b6c87';
-import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, box, dot, oval, shape, limb, word, santaHat, lights } from './draw.js?v=23811b6c87';
-import { $, esc, hooks, openStage, closeStage } from './util.js?v=23811b6c87';
+import { beep, confetti } from './fx.js?v=632b5dc857';
+import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, box, dot, oval, shape, limb, word, santaHat, lights } from './draw.js?v=632b5dc857';
+import { $, esc, hooks, openStage, closeStage } from './util.js?v=632b5dc857';
 
 export const BROS = ['The oldest', 'Number two', 'Number three', 'The baby'];
 export const PARTS = [['Hat', ['Nothing', 'Santa hat', 'Cowboy hat', 'Lampshade', 'Antlers', 'Karate headband', 'Chef’s hat', 'Helmet']], ['Face', ['Clean-shaven', 'Neckbeard', 'Mustache', 'Shades', 'Full beard', 'Cat whiskers']], ['Top', ['Ugly sweater', 'Tuxedo', 'Hawaiian shirt', 'Disco shirt', 'Karate robe', 'Apron', 'Band T-shirt']], ['Bottoms', ['Jeans', 'Bell-bottoms', 'Shorts', 'Tutu', 'Pajamas', 'Leather pants']]];
@@ -73,7 +73,7 @@ export function stageShow(show, mode) {
       ? `<div class="chips">${BROS.map((b, i) => `<button data-bro="${i}" aria-pressed="${sel === i}">${b}</button>`).join('')}</div><div class="parts">${PARTS.map(([n, o], i) => `<div><button data-part="${i}" data-d="-1" aria-label="Previous ${n}">‹</button><span><small>${n}</small>${o[d.men[sel][i]]}</span><button data-part="${i}" data-d="1" aria-label="Next ${n}">›</button></div>`).join('')}</div>`
       : tab === 1 ? `<p>Pick a beat, then pick a move for it.</p><div class="slots">${d.moves.map((m, i) => `<button data-slot="${i}" aria-pressed="${slot === i}"><small>${i + 1}</small>${MOVES[m][0]}</button>`).join('')}</div><div class="chips moves">${MOVES.map(([n], i) => `<button data-move="${i}" aria-pressed="${d.moves[slot] === i}">${n}</button>`).join('')}</div><div class="chips">${['All together', 'One after another', 'Mirror image'].map((n, i) => `<button data-style="${i}" aria-pressed="${d.style === i}">${n}</button>`).join('')}</div>`
       : `<form><label>Name your act<input type="text" name="title" maxlength="40" required placeholder="Four Lows, One Rhythm" autocomplete="off"></label><button class="btn red">Open the curtain</button><p>Everyone can watch it and clap. One act each, and a new one replaces your old one.</p></form>`) + `<div class="row"><button class="btn red" data-go>${playing ? 'From the top' : 'Watch it'}</button><button class="btn" data-shuffle>Shuffle</button></div>`;
-    const f = $('form', ctl); if (f) { f.onsubmit = async e => { e.preventDefault(); const b = $('.btn', f), title = f.elements.title.value.trim(); b.disabled = true; try { await hooks.api('dance', { title, data: d }); confetti(80); closeStage(); hooks.toast('Your act is on. Tell people to go clap.'); hooks.revue(); } catch (er) { b.disabled = false; hooks.toast(er.message); } }; const ti = f.elements.title; ti.value = hooks.state()?.dances.find(q => q.mine)?.title || ''; }
+    const f = $('form', ctl); if (f) { f.onsubmit = async e => { e.preventDefault(); const b = $('.btn', f), title = f.elements.title.value.trim(); b.disabled = true; try { await hooks.api('dance', { title, data: d }); confetti(80); closeStage(); hooks.toast('Your act is on.'); hooks.revue(); } catch (er) { b.disabled = false; hooks.toast(er.message); } }; const ti = f.elements.title; ti.value = hooks.state()?.dances.find(q => q.mine)?.title || ''; }
   };
   ctl.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return; const q = b.dataset, y = ctl.scrollTop;

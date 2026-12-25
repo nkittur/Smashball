@@ -17,7 +17,7 @@ function hotline(seed) {
 }
 const HOT = {
   name: 'Egg Roll Hotline', tag: 'One cooks. One has the only recipe book.', secs: 90, max: 600,
-  how: 'Snowmen have come to Cathay House, and each one has a usual. The cook sees the snowman. The other person holds the recipes. Describe, find, shout it out. Always finish with peanut butter.',
+  how: 'Snowmen have come to Cathay House, and each one has a usual. The cook sees the snowman. The other person holds the recipes. Always finish with peanut butter.',
   roles: { a: ['You’re the cook', 'You can see the customer. Describe them out loud, then tap the fillings your partner reads out.'], b: ['You’ve got the recipe book', 'Your partner will describe a snowman. Find it and read out the recipe, in order.'] },
   setup: hotline,
   play(seed, moves, now, w = this.setup(seed)) {
@@ -57,8 +57,8 @@ const SLEIGH = {
 export const ASKS = [['Best thing on the table at Cathay House', 'Egg rolls', 'Fried rice', 'The fortune cookie', 'The lazy Susan'], ['Who takes longest to get ready?', 'You', 'Me', 'A brother', 'The dog'], ['Your seat on a road trip', 'Up front', 'By the window', 'In the sidecar', 'In the trunk, happily'], ['The best smell', 'Fresh bao', 'A pine tree', 'New car', 'Hai Karate'], ['Shy Sally’s dream gift', 'A steak', 'Her own couch', 'Silence', 'One friend'], ['Join the band as', 'Lead singer', 'Drummer', 'Guitar player', 'The one selling shirts'], ['When to open presents', 'Christmas Eve', 'Crack of dawn', 'After breakfast', 'Already opened them'], ['Worst thing to be seen in at school', 'The camper van', 'A matching sweater', 'A neckbeard', 'A cape'], ['Peanut butter belongs in', 'Egg rolls', 'Sandwiches only', 'Everything', 'Nothing, ever'], ['Late-night snack', 'Leftovers', 'Cereal', 'Cookies', 'Standing at the fridge, undecided'], ['Best superpower at a party', 'Leaving unnoticed', 'Remembering names', 'Endless plates', 'Perfect karaoke'], ['The best part of Christmas', 'Food', 'Presents', 'Everyone together', 'The nap'], ['What would you grow for charity?', 'A neckbeard', 'A mustache', 'A garden', 'A mullet'], ['If we opened a restaurant, you’d', 'Cook', 'Talk to every table', 'Count the money', 'Eat there'], ['Christmas morning drink', 'Coffee', 'Tea', 'Hot chocolate', 'Something stronger'], ['Pick a dance partner', 'A brother', 'Grandma', 'Cat Man', 'The broom'], ['The right number of egg rolls', 'Two', 'Four', 'Nine', 'Stop counting'], ['How do you say hello?', 'Hug', 'Wave', 'Nod', 'Hide with Sally']];
 const PEAS = {
   name: 'Two Peas', tag: 'Same question, same answer?', secs: 150, max: 100,
-  how: 'You both get the same question. Pick your answer without talking. If you match, you score. If you don’t, you each get to explain yourself.',
-  roles: { a: ['No peeking', 'Pick in silence. Talk after.'], b: ['No peeking', 'Pick in silence. Talk after.'] }, rounds: 8,
+  how: 'You both get the same question. Pick your answer without talking. If you match, you score. Eight questions.',
+  roles: { a: ['No peeking', 'Pick without saying it.'], b: ['No peeking', 'Pick without saying it.'] }, rounds: 8,
   setup(seed) { return { asks: shuffle(ASKS, rng(seed)).slice(0, 8) }; },
   play(seed, moves, now) {
     const s = { score: 0, n: 0, pick: {}, over: false, streak: 0 };

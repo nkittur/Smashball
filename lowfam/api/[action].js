@@ -81,7 +81,7 @@ const actions = {
     if (busy(me.id)) throw new Oops(409, 'You already have a game or an invite going.');
     let to = players.find(p => p.id === b.to && p.id !== me.id);
     if (!to) {
-      const here = players.filter(p => p.id !== me.id && !busy(p.id) && Date.now() - Date.parse(p.seen) < HERE_MS); if (!here.length) throw new Oops(409, 'Nobody else has the app open right now. Go get someone.');
+      const here = players.filter(p => p.id !== me.id && !busy(p.id) && Date.now() - Date.parse(p.seen) < HERE_MS); if (!here.length) throw new Oops(409, 'Nobody else has the app open right now.');
       const times = p => rooms.filter(r => r.status === 'done' && [r.a, r.b].includes(p.id) && [r.a, r.b].includes(me.id)).length; const least = Math.min(...here.map(times)), pool = here.filter(p => times(p) === least); to = pool[randomInt(pool.length)];
     }
     if (busy(to.id)) throw new Oops(409, `${to.name} is in the middle of something. Try someone else.`);

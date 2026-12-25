@@ -1,10 +1,10 @@
-import { beep, soundOn, setSound, tune } from './fx.js?v=23811b6c87';
-import { SOLO } from './solo.js?v=23811b6c87';
-import { PAIRS, PROMPTS } from './pairs.js?v=23811b6c87';
-import { playSolo } from './shell.js?v=23811b6c87';
-import { openRoom, inRoom } from './duo.js?v=23811b6c87';
-import { stageShow } from './revue.js?v=23811b6c87';
-import { $, esc, num, board, hooks, closeStage } from './util.js?v=23811b6c87';
+import { beep, soundOn, setSound, tune } from './fx.js?v=632b5dc857';
+import { SOLO } from './solo.js?v=632b5dc857';
+import { PAIRS, PROMPTS } from './pairs.js?v=632b5dc857';
+import { playSolo } from './shell.js?v=632b5dc857';
+import { openRoom, inRoom } from './duo.js?v=632b5dc857';
+import { stageShow } from './revue.js?v=632b5dc857';
+import { $, esc, num, board, hooks, closeStage } from './util.js?v=632b5dc857';
 
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
 const device = localStorage.lfDevice ||= uuid(), main = $('#main'), dlg = $('#dlg');
@@ -28,7 +28,7 @@ function accept(st) {
 function invite() {
   const el = $('#invite'), r = S.room; if (!r || inRoom() === r.id || dismissed === r.id) { el.hidden = true; return; }
   const asked = r.status === 'invited' && !r.mine, k = r.id + r.status; if (!el.hidden && el.dataset.k === k) return; el.dataset.k = k; el.hidden = false; (dlg.open ? dlg : document.body).append(el);
-  el.innerHTML = `<b>${asked ? `${esc(r.with)} wants to play ${PAIRS[r.game].name}` : `You and ${esc(r.with)} are in ${PAIRS[r.game].name}`}</b>${asked ? '<span>Sit together, then say yes.</span>' : ''}<div class="row"><button class="btn red" data-yes>${asked ? 'Yes, let’s go' : 'Back to it'}</button><button class="btn" data-no>${asked ? 'Not now' : 'Leave it'}</button></div>`;
+  el.innerHTML = `<b>${asked ? `${esc(r.with)} wants to play ${PAIRS[r.game].name}` : `You and ${esc(r.with)} are in ${PAIRS[r.game].name}`}</b>${asked ? '<span>You’ll each need your own phone.</span>' : ''}<div class="row"><button class="btn red" data-yes>${asked ? 'Yes, let’s go' : 'Back to it'}</button><button class="btn" data-no>${asked ? 'Not now' : 'Leave it'}</button></div>`;
   if (asked) tune([784, 988, 1175], .12, 'sine');
   el.querySelector('[data-yes]').onclick = async e => { e.target.disabled = true; try { const j = await raw(asked ? 'answer' : 'room', { id: r.id, yes: true }); el.hidden = true; if (dlg.open) dlg.close(); openRoom(j.room); } catch (er) { toast(er.message); e.target.disabled = false; poll(); } };
   el.querySelector('[data-no]').onclick = async () => { dismissed = r.id; el.hidden = true; try { await raw(asked ? 'answer' : 'leave', { id: r.id, yes: false }); } catch {} poll(); };
@@ -40,7 +40,7 @@ const item = (n, k, name, tag) => { const top = S.boards[k][0], b = S.best[k]; r
 const teaser = () => { const l = S.secrets.filter(q => !q.by); return l.length ? `<ul class="heard">${l.slice(0, 4).map(q => `<li><small>${esc(q.prompt)}</small>${esc(q.text)}</li>`).join('')}</ul><button class="btn red wide" data-go="told">Guess whose</button>` : `<p>Nobody’s confessed ${S.secrets.length ? 'anything new' : 'yet'}.</p><button class="btn wide" data-go="told">Confess something</button>`; };
 function render() {
   $('#you').innerHTML = S.me ? `Hi, ${esc(S.me.name)}. <button data-name>Change name</button>` : '<button data-name>Tell us your name to play</button>';
-  let n = 0; main.innerHTML = `<section class="sheet"><h2>Column A</h2><p>For two. Grab a sibling, a cousin, whoever’s been quiet.</p>${COL_A.map(k => item(++n, k, PAIRS[k].name, PAIRS[k].tag)).join('')}</section>
+  let n = 0; main.innerHTML = `<section class="sheet"><h2>Column A</h2><p>For two, on two phones.</p>${COL_A.map(k => item(++n, k, PAIRS[k].name, PAIRS[k].tag)).join('')}</section>
   <section class="sheet"><h2>For the whole table</h2><p>These go all night.</p>${item(++n, 'told', NAMES.told, 'Family secrets. Guess whose')}${item(++n, 'revue', NAMES.revue, 'Dress them, teach them a dance')}</section>
   <section class="sheet tall"><h2>Column B</h2><p>For one. About 30 seconds each.</p>${COL_B.map(k => item(++n, k, SOLO[k].name, SOLO[k].tag)).join('')}</section>
   <section class="sheet"><h2>House champions</h2>${board(S.overall, S.me ? S.points : undefined, 10, 'Nobody’s on the board yet.')}<p>10 points for first in any game, down to 1 for tenth. Partners both score. Every different partner is worth 2 more${S.me ? `, and you’ve had ${S.me.met}` : ''}.</p></section>
@@ -63,11 +63,11 @@ function pairSheet(k) {
   const ask = (b, to) => busy(b, async () => { const j = await raw('invite', { game: k, to }); dlg.close(); openRoom(j.room); }); $('[data-any]', dlg).onclick = e => ask(e.target); $('.folk', dlg).onclick = e => { const b = e.target.closest('[data-p]'); if (b) ask(b, +b.dataset.p); };
 }
 function folk() {
-  const l = S.players.filter(p => p.id !== S.me?.id).sort((a, b) => b.here - a.here || a.met - b.met || a.name.localeCompare(b.name)), html = l.length ? l.map(p => `<li><button data-p="${p.id}" class="${p.here ? 'here' : ''}" ${p.busy ? 'disabled' : ''}><i></i><span>${esc(p.name)}</span><small>${p.busy ? 'Playing now' : !p.here ? 'App closed. Go get them' : p.met ? 'Ready' : 'Ready, not played yet'}</small></button></li>`).join('') : '<li>You’re the first one here. Tap “Get people in” at the bottom of the menu.</li>';
+  const l = S.players.filter(p => p.id !== S.me?.id).sort((a, b) => b.here - a.here || a.met - b.met || a.name.localeCompare(b.name)), html = l.length ? l.map(p => `<li><button data-p="${p.id}" class="${p.here ? 'here' : ''}" ${p.busy ? 'disabled' : ''}><i></i><span>${esc(p.name)}</span><small>${p.busy ? 'Playing now' : !p.here ? 'App closed' : 'Ready'}</small></button></li>`).join('') : '<li>You’re the first one here. Tap “Get people in” at the bottom of the menu.</li>';
   const el = $('.folk', dlg); if (el && el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
 }
 function toldSheet() {
-  sheet('told', `<h2>${NAMES.told}</h2><p>You’ve known each other forever. So tell us something nobody here knows. It goes up without your name, and everyone guesses whose it is.</p><p><b>5 points</b> for each right guess, and <b>3 points</b> every time someone gets yours wrong.</p><button class="btn red" data-tell>Confess something</button><div class="secrets"></div><h3>Best detectives and liars</h3>${board(S.boards.told, S.best.told || 0)}`);
+  sheet('told', `<h2>${NAMES.told}</h2><p>Confess something nobody here knows. It goes up without your name, and everyone guesses whose it is.</p><p><b>5 points</b> for each right guess, and <b>3 points</b> every time someone gets yours wrong.</p><button class="btn red" data-tell>Confess something</button><div class="secrets"></div><h3>Best detectives and liars</h3>${board(S.boards.told, S.best.told || 0)}`);
   paintSecrets(); $('.dlg', dlg).onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('tell' in b.dataset) tellSheet(); else if (b.dataset.secret) guessSheet(b.dataset.secret); else if (b.dataset.untell && confirm('Take this one down? Any points from it go too.')) busy(b, () => api('untell', { id: b.dataset.untell })); };
 }
 const fooled = q => q.guesses ? `${q.guesses - q.fooled} of ${q.guesses} got it right` : 'No guesses yet';
@@ -84,7 +84,7 @@ function tellSheet() {
 function guessSheet(id) {
   const q = S.secrets.find(q => q.id === id); if (!q) return toldSheet(); const who = S.players.filter(p => p.id !== S.me.id);
   sheet('guess', `<h2>Whose is it?</h2><p>${esc(q.prompt)}</p><p class="ask">${esc(q.text)}</p><p>One guess, and it counts.</p><div class="chips who">${who.map(p => `<button data-who="${p.id}">${esc(p.name)}</button>`).join('')}</div><button class="link" data-back>Back</button>`); $('[data-back]', dlg).onclick = toldSheet;
-  $('.who', dlg).onclick = e => { const b = e.target.closest('[data-who]'); if (!b) return; busy(b, async () => { await api('guess', { id, who: +b.dataset.who }); const r = S.secrets.find(q => q.id === id); if (!r) return toldSheet(); tune(r.right ? [523, 659, 784, 1047] : [330, 262], .12); sheet('reveal', `<h2>${r.right ? `Yes, it was ${esc(r.by)}!` : `Nope. It was ${esc(r.by)}!`}</h2><p>“${esc(r.text)}”</p><p>${r.right ? '5 points for you.' : `3 points for ${esc(r.by)}.`} ${fooled(r)} so far.</p><p><b>Now go get the whole story.</b></p><button class="btn red" data-next>Next secret</button>`); $('[data-next]', dlg).onclick = () => { const n = S.secrets.find(q => !q.by); if (n) guessSheet(n.id); else toldSheet(); }; }); };
+  $('.who', dlg).onclick = e => { const b = e.target.closest('[data-who]'); if (!b) return; busy(b, async () => { await api('guess', { id, who: +b.dataset.who }); const r = S.secrets.find(q => q.id === id); if (!r) return toldSheet(); tune(r.right ? [523, 659, 784, 1047] : [330, 262], .12); sheet('reveal', `<h2>${r.right ? `Yes, it was ${esc(r.by)}!` : `Nope. It was ${esc(r.by)}!`}</h2><p>“${esc(r.text)}”</p><p>${r.right ? '5 points for you.' : `3 points for ${esc(r.by)}.`} ${fooled(r)} so far.</p><button class="btn red" data-next>Next secret</button>`); $('[data-next]', dlg).onclick = () => { const n = S.secrets.find(q => !q.by); if (n) guessSheet(n.id); else toldSheet(); }; }); };
 }
 function revueSheet() {
   sheet('revue', `<h2>${NAMES.revue}</h2><p>Four brothers. Eight beats. Dress them, choreograph them, and put on a show. The most claps wins.</p><button class="btn red" data-make>${S.dances.some(d => d.mine) ? 'Change your act' : 'Stage your act'}</button><h3>Now playing</h3>${S.dances.length ? S.dances.map(d => `<div class="act"><b>${esc(d.title)}</b><span>Staged by ${esc(d.by)}. ${d.claps} ${d.claps === 1 ? 'clap' : 'claps'}.</span><button class="btn" data-watch="${d.id}">Watch</button></div>`).join('') : '<p>The stage is empty.</p>'}`);
