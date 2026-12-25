@@ -1,6 +1,6 @@
 // Column A: the games you play alone. Each make(G) returns { s, draw, update, down?, move?, up?, key? } and talks to the page through G:
 // G.W/G.H (W is always 360), G.t, G.add(points, x, y), G.pop(text, x, y), G.end(message), G.beep(...). No DOM, so tests can play them.
-import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=2ecb5a8153';
+import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=8b2abd9cce';
 
 /* 1. Hai Karate: the aftershave so strong it came with self-defense instructions. */
 const karate = G => {
@@ -180,31 +180,41 @@ function junk(g, k, x, y, rot, z) {
 
 /* 6. Char Siu Bao: pinch every pleat as the thumb comes round. */
 const bao = G => {
-  // The bun spins under your fingers. Each pinch flips the spin and turns another pleat gold. Miss it and it comes round again.
-  const s = { a: 0, dir: 1, m: [], cur: 0, done: 0, slips: 0 }, cx = 180, cy = G.H * .5, r = 104, WIN = .3; let pin = 0, bad = 0, out = 0, pile = 0, last = -1;
-  const turn = d => ((d % TAU) + TAU) % TAU, gap = () => { const d = turn(s.m[s.cur].a + s.a + Math.PI / 2); return d > Math.PI ? d - TAU : d; }; s.gap = gap; s.speed = () => 2.5 * 1.06 ** s.done;
+  // The bun spins under your fingers. Each pinch flips the spin and shows the next spot, and the nearer the middle the better. Miss it and it comes round again.
+  const s = { a: 0, dir: 1, m: [], cur: 0, done: 0, slips: 0 }, cx = 180, cy = G.H * .5, r = 104, PERFECT = .09; let pin = 0, bad = 0, out = 0, pile = 0, last = -1;
+  const turn = d => ((d % TAU) + TAU) % TAU, gap = () => { const d = turn(s.m[s.cur].a + s.a + Math.PI / 2); return d > Math.PI ? d - TAU : d; }; s.gap = gap; s.speed = () => 3.7 * 1.08 ** s.done; s.win = () => Math.max(.24, .37 - s.done * .015);
   const start = () => {
-    const n = s.done < 2 ? 3 : s.done < 5 ? 4 : 5; s.m = []; s.slips = 0;
+    const n = s.done < 2 ? 3 : s.done < 5 ? 4 : 5; s.m = []; s.slips = 0; s.sharp = 0;
     for (let k = 0; s.m.length < n; k++) { if (k > 300) { s.m = []; k = 0; } const a = R(0, TAU); if (s.m.every(o => Math.min(turn(a - o.a), turn(o.a - a)) > .85)) s.m.push({ a, on: false }); }
     s.cur = 0; s.a = -Math.PI / 2 - s.m[0].a - s.dir * R(1.8, 3); // the first gold one is always a little way off
   }; start();
   return { s,
     update(dt) { pin = Math.max(0, pin - dt * 6); bad = Math.max(0, bad - dt * 3); out = Math.max(0, out - dt * 2.5); s.a += s.dir * dt * s.speed(); },
     down() {
-      if (G.t - last < .12) return; const d = Math.abs(gap()); if (d > WIN) { bad = 1; s.slips++; G.add(-1, cx, cy - 20); G.beep(120, .15, 'sawtooth', 0, 80, .05); return; }
-      const neat = d < .11; last = G.t; pin = 1; s.m[s.cur].on = true; s.dir *= -1; G.add(neat ? 3 : 2, cx + 60, cy - r - 30); G.beep(neat ? 740 : 560, .1, 'sine', 0, neat ? 900 : 600, .14);
-      const left = s.m.filter(o => !o.on); if (left.length) { s.cur = s.m.indexOf(pick(left)); return; }
-      G.add(s.m.length * 2, cx, cy + 20); G.pop(s.slips ? 'Lumpy, but yes' : 'Beautiful bao', cx, cy + 150); pile++; G.beep(660, .3, 'sine', .05, 1300, .1); s.done++; out = 1; start();
+      if (G.t - last < .12) return; const d = Math.abs(gap()); if (d > s.win()) { bad = 1; s.slips++; G.add(-1, cx, cy - 20); G.beep(120, .15, 'sawtooth', 0, 80, .05); return; }
+      const neat = d < PERFECT, pts = neat ? 5 : 1 + Math.round(3 * (1 - (d - PERFECT) / (s.win() - PERFECT))); if (neat) s.sharp++; last = G.t; pin = 1; s.m[s.cur].on = true; s.dir *= -1; G.add(pts, cx + 78, cy - r + 6); if (neat) G.pop('Perfect', cx, cy); G.beep(neat ? 740 : 560, .1, 'sine', 0, neat ? 900 : 600, .14);
+      const left = s.m.filter(o => !o.on); if (left.length) { // you can't see it coming, so it never starts right next to your fingers
+        const away = o => turn(-s.dir * (o.a + s.a + Math.PI / 2)), far = left.filter(o => away(o) > 1.5); s.cur = s.m.indexOf(far.length ? pick(far) : left.reduce((p, o) => away(o) > away(p) ? o : p)); return; }
+      G.add(s.m.length * (s.sharp === s.m.length ? 4 : 2), cx, cy + 40); G.pop(s.sharp === s.m.length ? 'Grandma-level bao' : s.slips ? 'Lumpy, but yes' : 'Beautiful bao', cx, cy + 150); pile++; G.beep(660, .3, 'sine', .05, 1300, .1); s.done++; out = 1; start();
     },
     draw(g) {
       g.fillStyle = '#d9b48a'; g.fillRect(0, 0, 360, G.H); g.strokeStyle = '#c79d70'; g.lineWidth = 3; for (let y = 30; y < G.H; y += 46) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(120, y - 10, 240, y + 12, 360, y); g.stroke(); }
       for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.arc(40 + i * 61, G.H * (.2 + (i * .37 % .5)), 8 + i % 3 * 5, 0, TAU); g.fill(); }
       g.save(); g.translate(cx + out * out * 300, cy); g.rotate(bad * Math.sin(G.t * 60) * .04); const k = s.m.filter(o => !o.on).length / s.m.length; dot(g, 0, 0, r, '#fffaf2', INK, 5); g.fillStyle = '#a3262a'; g.beginPath(); g.arc(0, 0, 18 + k * 44, 0, TAU); g.fill(); for (let i = 0; i < 9; i++) dot(g, Math.cos(i * 2.4 + s.a) * (8 + k * 28), Math.sin(i * 2.4 + s.a) * (8 + k * 28), 5, i % 2 ? '#c8433f' : '#7d1a20', null);
-      for (const [i, o] of s.m.entries()) { const x = Math.cos(o.a + s.a), y = Math.sin(o.a + s.a); if (o.on) limb(g, [[x * (r - 4), y * (r - 4)], [x * (24 + k * 40), y * (24 + k * 40)]], 14, '#fffaf2'); else dot(g, x * r, y * r, i === s.cur ? 21 : 11, i === s.cur ? GOLD : '#f3e3cf', INK, i === s.cur ? 4 : 3); }
+      for (const [i, o] of s.m.entries()) { const x = Math.cos(o.a + s.a), y = Math.sin(o.a + s.a); if (o.on) limb(g, [[x * (r - 4), y * (r - 4)], [x * (24 + k * 40), y * (24 + k * 40)]], 14, '#fffaf2'); else if (i === s.cur) {
+        // A raised lip of dough: gold is the range, red is dead center.
+        const w = s.win(), c = o.a + s.a, band = (h, lw, col) => { g.beginPath(); g.arc(0, 0, r - 5, c - h, c + h); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); }; g.lineCap = 'butt';
+        band(w + .035, 43, INK); band(w, 36, GOLD); band(w * .55, 36, '#ffd873'); band(PERFECT + .02, 36, INK); band(PERFECT, 36, RED);
+        g.strokeStyle = 'rgba(29,23,20,.45)'; g.lineWidth = 2.5; for (const q of [-.8, -.55, .55, .8]) { const m = c + q * w; g.beginPath(); g.moveTo(Math.cos(m) * (r - 18), Math.sin(m) * (r - 18)); g.lineTo(Math.cos(m) * (r + 9), Math.sin(m) * (r + 9)); g.stroke(); }
+      } }
       g.strokeStyle = 'rgba(29,23,20,.35)'; g.lineWidth = 5; g.lineCap = 'round'; const q = Math.PI / 2 - s.dir * .5; g.beginPath(); g.arc(0, 0, r + 26, q, q + s.dir, s.dir < 0); g.stroke(); const ex = Math.cos(q + s.dir) * (r + 26), ey = Math.sin(q + s.dir) * (r + 26); shape(g, [[ex - s.dir * 11, ey - 2], [ex + s.dir * 1, ey + 11], [ex + s.dir * 2, ey - 11]], 'rgba(29,23,20,.5)', null); g.restore();
-      const hx = cx, hy = cy - r - 6; g.save(); g.translate(hx, hy); limb(g, [[-8 + pin * 5, -44], [-7 + pin * 5, -6]], 13, SKIN); limb(g, [[8 - pin * 5, -44], [7 - pin * 5, -6]], 13, SKIN); g.restore();
+      // The hand: thumb and finger either side of the spot, closing on a pinch.
+      g.save(); g.translate(cx, cy - r - 12 + pin * 9); const o = 15 - pin * 11; box(g, -25, -G.H, 50, G.H - 112, 4, RED); box(g, -31, -124, 62, 20, 8, PAPER);
+      for (const [x, y] of [[33, -58], [28, -44]]) limb(g, [[16, -82], [x, y - 8], [x - 9, y + 8]], 15, '#dba97c'); box(g, -27, -108, 54, 44, 19, SKIN);
+      for (const d of [-1, 1]) { limb(g, [[d * 17, -80], [d * (d < 0 ? 29 : 25), -42], [d * o, -4]], d < 0 ? 20 : 17, SKIN); g.save(); g.translate(d * (o + 1), -5); g.rotate(d * .42); oval(g, d * 1.5, 0, 5, 7, '#ffe3cf', '#a8744c', 2); g.restore(); g.strokeStyle = '#a8744c'; g.lineWidth = 2; g.beginPath(); g.moveTo(d * 21, -45); g.lineTo(d * 31, -42); g.stroke(); }
+      g.fillStyle = SKIN; g.fillRect(-20, -92, 40, 18); g.restore();
       for (let i = 0; i < Math.min(pile, 14); i++) { const x = 40 + i % 7 * 47, y = G.H - 40 - Math.floor(i / 7) * 34; oval(g, x, y, 21, 16, '#fffaf2'); dot(g, x, y - 7, 4, '#a3262a', null); }
-      word(g, 'Pinch the gold one', 180, G.H * .16, 25, INK);
+      word(g, 'Red is perfect', 180, cy + r + 62, 25, INK);
     } };
 };
 
@@ -297,7 +307,7 @@ export const SOLO = {
   catman: { make: catman, name: 'Cat Man Live', tag: 'Tonight only, in the lounge', how: 'Tap each string as the note lands on its ring. It keeps getting faster. Miss five notes and the set’s over.', max: 5000 },
   neckbeard: { make: neckbeard, secs: 30, name: 'Neckbeards', tag: 'Christmas photo in thirty seconds', how: 'Drag the razor to shave every neck clean before the family photo. Go around the holly. It’s festive.', max: 6000 },
   cleanroom: { make: cleanroom, secs: 30, name: 'Clean Room', tag: 'The band. Also an instruction.', how: 'Laundry keeps landing on the drum kit. Hit the drum to knock it off. But if Sally’s asleep on it, leave her be. Wake her three times and it’s over.', max: 700 },
-  bao: { make: bao, secs: 30, name: 'Char Siu Bao', tag: 'Pinch, turn, pinch', how: 'The bun spins. Tap when the gold spot is under your fingers. Every pinch flips the spin. Miss one and it comes around again. Each bao goes a little faster.', max: 1000 },
+  bao: { make: bao, secs: 30, name: 'Char Siu Bao', tag: 'Pinch, turn, pinch', how: 'The bun spins. Tap when the gold part is under your fingers. The closer to the red middle, the more it’s worth. Every pinch flips the spin, and every bao goes faster.', max: 1000 },
   sally: { make: sally, secs: 30, name: 'Shy Sally', tag: 'A very good, very nervous dog', how: 'Hold to creep closer with the treat. When her ears go up, let go. If she catches you moving, she scoots.', max: 300 },
   sidecar: { make: sidecar, secs: 30, name: 'The Sidecar', tag: 'Grandma rides on the right', how: 'Drag to steer. Presents only count if they land in the sidecar, not under the bike. Watch out for potholes.', max: 800 },
   van: { make: van, secs: 30, name: 'The Camper Van', tag: 'Please drop me off a block away', how: 'You’re being driven to school in the camper van. Tap a window to move there. When a kid looks up at yours, be somewhere else. Grab the donuts.', max: 300 },

@@ -49,3 +49,7 @@ test('Sidecar: every present falls where the sidecar can go', () => {
   const G = { W: 360, H: 640, t: 0, score: 0, add() {}, pop() {}, beep() {}, end() {} }, m = SOLO.sidecar.make(G); m.key(-99); const lo = m.s.x + m.SX; m.key(99); const hi = m.s.x + m.SX; let n = 0;
   for (let f = 0; f < 18000; f++) { G.t = f / 60 % 30; m.update(1 / 60); for (const o of m.s.it) if (o.k === 'gift' || o.k === 'gold') { n++; assert.ok(o.x >= lo && o.x <= hi, `present at ${o.x}`); } } assert.ok(n > 1000);
 });
+test('Char Siu Bao: the nearer the middle, the more a pinch is worth', () => {
+  const at = q => { let got = 0; const G = { W: 360, H: 640, t: 1, score: 0, add(n) { got += n; }, pop() {}, beep() {}, end() {} }, m = SOLO.bao.make(G); m.s.a -= m.s.gap(); m.s.a += q * m.s.win(); m.down(); return got; };
+  assert.deepEqual([0, .4, .7, .97, 1.05].map(at), [5, 3, 2, 1, -1]); assert.equal(at(-.4), 3);
+});
