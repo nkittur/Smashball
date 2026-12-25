@@ -1,6 +1,6 @@
 // Column A: the games you play alone. Each make(G) returns { s, draw, update, down?, move?, up?, key? } and talks to the page through G:
 // G.W/G.H (W is always 360), G.t, G.add(points, x, y), G.pop(text, x, y), G.end(message), G.beep(...). No DOM, so tests can play them.
-import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=81df7201df';
+import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=9fff7c92a3';
 
 /* 1. Hai Karate: the aftershave so strong it came with self-defense instructions. */
 const karate = G => {
@@ -180,25 +180,32 @@ function junk(g, k, x, y, rot, z) {
 
 /* 6. Char Siu Bao: pinch every pleat as the thumb comes round. */
 const bao = G => {
-  const s = { a: 0, dir: 1, i: 0, n: 8, done: 0, off: 0 }, cx = 180, cy = G.H * .5, r = 104; let pin = 0, bad = 0, out = 0, pile = 0;
-  s.at = () => s.off + s.dir * s.i * TAU / s.n; const gap = () => { let d = (s.a - s.at()) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }; s.gap = gap; s.win = () => .3;
-  const start = () => { s.i = 0; s.n = 7 + Math.min(3, Math.floor(s.done / 2)); s.dir = s.done % 2 ? -1 : 1; s.off = R(0, TAU); s.a = s.off - s.dir * 1.3; }; start();
+  // The bun spins under your fingers. Each pinch flips the spin and turns another pleat gold. Miss it and it comes round again.
+  const s = { a: 0, dir: 1, m: [], cur: 0, done: 0, slips: 0 }, cx = 180, cy = G.H * .5, r = 104, WIN = .3; let pin = 0, bad = 0, out = 0, pile = 0, last = -1;
+  const turn = d => ((d % TAU) + TAU) % TAU, gap = () => { const d = turn(s.m[s.cur].a + s.a + Math.PI / 2); return d > Math.PI ? d - TAU : d; }; s.gap = gap; s.speed = () => 2.5 * 1.06 ** s.done;
+  const start = () => {
+    const n = s.done < 2 ? 3 : s.done < 5 ? 4 : 5; s.m = []; s.slips = 0;
+    for (let k = 0; s.m.length < n; k++) { if (k > 300) { s.m = []; k = 0; } const a = R(0, TAU); if (s.m.every(o => Math.min(turn(a - o.a), turn(o.a - a)) > .85)) s.m.push({ a, on: false }); }
+    s.cur = 0; s.a = -Math.PI / 2 - s.m[0].a - s.dir * R(1.8, 3); // the first gold one is always a little way off
+  }; start();
   return { s,
-    update(dt) {
-      pin = Math.max(0, pin - dt * 6); bad = Math.max(0, bad - dt * 3); out = Math.max(0, out - dt * 2.5); s.a += s.dir * dt * (2.1 + s.done * .32);
-      if (s.dir * gap() > s.win() + .06 && s.dir * gap() < 1.2) { s.i++; s.miss = (s.miss || 0) + 1; G.beep(160, .1, 'triangle', 0, 100); bad = .6; wrap(); }
+    update(dt) { pin = Math.max(0, pin - dt * 6); bad = Math.max(0, bad - dt * 3); out = Math.max(0, out - dt * 2.5); s.a += s.dir * dt * s.speed(); },
+    down() {
+      if (G.t - last < .12) return; const d = Math.abs(gap()); if (d > WIN) { bad = 1; s.slips++; G.add(-1, cx, cy - 20); G.beep(120, .15, 'sawtooth', 0, 80, .05); return; }
+      const neat = d < .11; last = G.t; pin = 1; s.m[s.cur].on = true; s.dir *= -1; G.add(neat ? 3 : 2, cx + 60, cy - r - 30); G.beep(neat ? 740 : 560, .1, 'sine', 0, neat ? 900 : 600, .14);
+      const left = s.m.filter(o => !o.on); if (left.length) { s.cur = s.m.indexOf(pick(left)); return; }
+      G.add(s.m.length * 2, cx, cy + 20); G.pop(s.slips ? 'Lumpy, but yes' : 'Beautiful bao', cx, cy + 150); pile++; G.beep(660, .3, 'sine', .05, 1300, .1); s.done++; out = 1; start();
     },
-    down() { const d = Math.abs(gap()); if (d < s.win()) { const neat = d < .11; G.add(neat ? 3 : 2, cx + Math.cos(s.at()) * r, cy + Math.sin(s.at()) * r - 20); s.i++; pin = 1; G.beep(neat ? 740 : 560, .1, 'sine', 0, neat ? 900 : 600, .14); wrap(); } else { bad = 1; G.add(-1, cx, cy); G.beep(120, .15, 'sawtooth', 0, 80, .05); } },
     draw(g) {
       g.fillStyle = '#d9b48a'; g.fillRect(0, 0, 360, G.H); g.strokeStyle = '#c79d70'; g.lineWidth = 3; for (let y = 30; y < G.H; y += 46) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(120, y - 10, 240, y + 12, 360, y); g.stroke(); }
       for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.arc(40 + i * 61, G.H * (.2 + (i * .37 % .5)), 8 + i % 3 * 5, 0, TAU); g.fill(); }
-      g.save(); g.translate(cx + out * out * 300, cy); g.rotate(bad * Math.sin(G.t * 60) * .04); const k = 1 - s.i / s.n; dot(g, 0, 0, r, '#fffaf2', INK, 5); g.fillStyle = '#a3262a'; g.beginPath(); g.arc(0, 0, 18 + k * 44, 0, TAU); g.fill(); for (let i = 0; i < 9; i++) dot(g, Math.cos(i * 2.4) * (8 + k * 28), Math.sin(i * 2.4) * (8 + k * 28), 5, i % 2 ? '#c8433f' : '#7d1a20', null);
-      for (let i = 0; i < s.n; i++) { const a = s.off + s.dir * i * TAU / s.n, x = Math.cos(a), y = Math.sin(a); if (i < s.i) { limb(g, [[x * (r - 4), y * (r - 4)], [x * (24 + k * 40), y * (24 + k * 40)]], 12, '#fffaf2'); } else dot(g, x * r, y * r, i === s.i ? 17 : 10, i === s.i ? GOLD : '#f3e3cf', INK, 3); } g.restore();
-      const hx = cx + Math.cos(s.a) * (r + 6), hy = cy + Math.sin(s.a) * (r + 6); g.save(); g.translate(hx, hy); g.rotate(s.a + Math.PI / 2); limb(g, [[-8 + pin * 5, -44], [-7 + pin * 5, -6]], 13, SKIN); limb(g, [[8 - pin * 5, -44], [7 - pin * 5, -6]], 13, SKIN); g.restore();
+      g.save(); g.translate(cx + out * out * 300, cy); g.rotate(bad * Math.sin(G.t * 60) * .04); const k = s.m.filter(o => !o.on).length / s.m.length; dot(g, 0, 0, r, '#fffaf2', INK, 5); g.fillStyle = '#a3262a'; g.beginPath(); g.arc(0, 0, 18 + k * 44, 0, TAU); g.fill(); for (let i = 0; i < 9; i++) dot(g, Math.cos(i * 2.4 + s.a) * (8 + k * 28), Math.sin(i * 2.4 + s.a) * (8 + k * 28), 5, i % 2 ? '#c8433f' : '#7d1a20', null);
+      for (const [i, o] of s.m.entries()) { const x = Math.cos(o.a + s.a), y = Math.sin(o.a + s.a); if (o.on) limb(g, [[x * (r - 4), y * (r - 4)], [x * (24 + k * 40), y * (24 + k * 40)]], 14, '#fffaf2'); else dot(g, x * r, y * r, i === s.cur ? 21 : 11, i === s.cur ? GOLD : '#f3e3cf', INK, i === s.cur ? 4 : 3); }
+      g.strokeStyle = 'rgba(29,23,20,.35)'; g.lineWidth = 5; g.lineCap = 'round'; const q = Math.PI / 2 - s.dir * .5; g.beginPath(); g.arc(0, 0, r + 26, q, q + s.dir, s.dir < 0); g.stroke(); const ex = Math.cos(q + s.dir) * (r + 26), ey = Math.sin(q + s.dir) * (r + 26); shape(g, [[ex - s.dir * 11, ey - 2], [ex + s.dir * 1, ey + 11], [ex + s.dir * 2, ey - 11]], 'rgba(29,23,20,.5)', null); g.restore();
+      const hx = cx, hy = cy - r - 6; g.save(); g.translate(hx, hy); limb(g, [[-8 + pin * 5, -44], [-7 + pin * 5, -6]], 13, SKIN); limb(g, [[8 - pin * 5, -44], [7 - pin * 5, -6]], 13, SKIN); g.restore();
       for (let i = 0; i < Math.min(pile, 14); i++) { const x = 40 + i % 7 * 47, y = G.H - 40 - Math.floor(i / 7) * 34; oval(g, x, y, 21, 16, '#fffaf2'); dot(g, x, y - 7, 4, '#a3262a', null); }
       word(g, 'Pinch the gold one', 180, G.H * .16, 25, INK);
     } };
-  function wrap() { if (s.i < s.n) return; if ((s.miss || 0) <= 2) { G.add(6, cx, cy - 130); G.pop(s.miss ? 'Lumpy, but yes' : 'Beautiful bao', cx, cy - 150); pile++; G.beep(660, .3, 'sine', .05, 1300, .1); } else { G.pop('That one’s soup', cx, cy - 150); } s.done++; s.miss = 0; out = 1; start(); }
 };
 
 /* 7. Shy Sally: creep when she looks away, freeze when she looks at you. */
@@ -290,7 +297,7 @@ export const SOLO = {
   catman: { make: catman, name: 'Cat Man Live', tag: 'Tonight only, in the lounge', how: 'Tap each string as the note lands on its ring. It keeps getting faster. Miss five notes and the set’s over.', max: 5000 },
   neckbeard: { make: neckbeard, secs: 30, name: 'Neckbeards', tag: 'Christmas photo in thirty seconds', how: 'Drag the razor to shave every neck clean before the family photo. Go around the holly. It’s festive.', max: 6000 },
   cleanroom: { make: cleanroom, secs: 30, name: 'Clean Room', tag: 'The band. Also an instruction.', how: 'Laundry keeps landing on the drum kit. Hit the drum to knock it off. But if Sally’s asleep on it, leave her be. Wake her three times and it’s over.', max: 700 },
-  bao: { make: bao, secs: 30, name: 'Char Siu Bao', tag: 'Pinch, turn, pinch', how: 'Tap when the fingers reach the gold mark to pinch a pleat. Close the bun, start the next one. It speeds up.', max: 1000 },
+  bao: { make: bao, secs: 30, name: 'Char Siu Bao', tag: 'Pinch, turn, pinch', how: 'The bun spins. Tap when the gold spot is under your fingers. Every pinch flips the spin. Miss one and it comes around again. Each bao goes a little faster.', max: 1000 },
   sally: { make: sally, secs: 30, name: 'Shy Sally', tag: 'A very good, very nervous dog', how: 'Hold to creep closer with the treat. When her ears go up, let go. If she catches you moving, she scoots.', max: 300 },
   sidecar: { make: sidecar, secs: 30, name: 'The Sidecar', tag: 'Grandma rides on the right', how: 'Drag to steer. Presents only count if they land in the sidecar, not under the bike. Watch out for potholes.', max: 800 },
   van: { make: van, secs: 30, name: 'The Camper Van', tag: 'Please drop me off a block away', how: 'You’re being driven to school in the camper van. Tap a window to move there. When a kid looks up at yours, be somewhere else. Grab the donuts.', max: 300 },

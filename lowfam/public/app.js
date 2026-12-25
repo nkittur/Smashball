@@ -1,10 +1,10 @@
-import { beep, soundOn, setSound, tune } from './fx.js?v=81df7201df';
-import { SOLO } from './solo.js?v=81df7201df';
-import { PAIRS } from './pairs.js?v=81df7201df';
-import { playSolo } from './shell.js?v=81df7201df';
-import { openRoom, inRoom } from './duo.js?v=81df7201df';
-import { stageShow } from './revue.js?v=81df7201df';
-import { $, esc, num, board, hooks, closeStage } from './util.js?v=81df7201df';
+import { beep, soundOn, setSound, tune } from './fx.js?v=9fff7c92a3';
+import { SOLO } from './solo.js?v=9fff7c92a3';
+import { PAIRS } from './pairs.js?v=9fff7c92a3';
+import { playSolo } from './shell.js?v=9fff7c92a3';
+import { openRoom, inRoom } from './duo.js?v=9fff7c92a3';
+import { stageShow } from './revue.js?v=9fff7c92a3';
+import { $, esc, num, board, hooks, closeStage } from './util.js?v=9fff7c92a3';
 
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
 const device = localStorage.lfDevice ||= uuid(), main = $('#main'), dlg = $('#dlg');

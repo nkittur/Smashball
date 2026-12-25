@@ -37,3 +37,10 @@ test('Clean Room: letting Sally sleep pays, waking her three times ends it', () 
   const good = go((m, G, f) => { if (f % 14 === 0) { const i = m.s.P.findIndex(p => p.junk); if (i >= 0) m.bang(i); } }); assert.ok(!good.over && good.s.woke === 0 && good.naps > 500);
   const mash = go((m, G, f) => { if (f % 6 === 0) m.bang(f / 6 % 5); }); assert.ok(mash.over && mash.s.woke === 3 && mash.G.score < good.G.score / 3);
 });
+
+test('Char Siu Bao: 3 pinches, then 4, then 5; each pinch flips the spin; missing just goes round again', () => {
+  const G = { W: 360, H: 640, t: 0, score: 0, add(n) { G.score = Math.max(0, G.score + n); }, pop() {}, beep() {}, end() {} }, m = SOLO.bao.make(G), sizes = []; let done = -1, v = 0;
+  for (let f = 0; f < 60 * 30; f++) { G.t += 1 / 60; m.update(1 / 60); if (m.s.done !== done) { done = m.s.done; sizes.push(m.s.m.length); assert.ok(m.s.speed() > v); v = m.s.speed(); } if (Math.abs(m.s.gap()) < .1) { const d = m.s.dir; m.down(); assert.equal(m.s.dir, -d); } }
+  assert.deepEqual(sizes.slice(0, 6), [3, 3, 4, 4, 4, 5]);
+  const l = SOLO.bao.make(G), cur = l.s.cur; let passes = 0, was = false; for (let f = 0; f < 600; f++) { l.update(1 / 60); const near = Math.abs(l.s.gap()) < .3; if (near && !was) passes++; was = near; } assert.ok(passes >= 3 && l.s.cur === cur && l.s.done === 0);
+});
