@@ -1,6 +1,6 @@
 // Column A: the games you play alone. Each make(G) returns { s, draw, update, down?, move?, up?, key? } and talks to the page through G:
 // G.W/G.H (W is always 360), G.t, G.add(points, x, y), G.pop(text, x, y), G.end(message), G.beep(...). No DOM, so tests can play them.
-import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=88ff8ed28a';
+import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=81df7201df';
 
 /* 1. Hai Karate: the aftershave so strong it came with self-defense instructions. */
 const karate = G => {
@@ -134,15 +134,27 @@ const neckbeard = G => {
     } };
 };
 
+// Sally, curled up asleep.
+function napping(g, x, y, k, t) {
+  g.save(); g.translate(x, y); g.scale(k, k * (1 + Math.sin(t * 4) * .03)); limb(g, [[26, 8], [36, -4], [30, -14]], 7, '#c8894a'); oval(g, 5, 4, 31, 21, '#c8894a'); oval(g, 10, 12, 17, 8, '#f3dcc0', null);
+  shape(g, [[-34, -12], [-36, -36], [-20, -22]], '#8f5c2c'); shape(g, [[-10, -22], [0, -36], [2, -12]], '#8f5c2c'); dot(g, -16, -4, 20, '#c8894a'); oval(g, -17, 5, 11, 8, '#f3dcc0', null); oval(g, -17, 0, 4, 3, INK, null);
+  g.strokeStyle = INK; g.lineWidth = 2.5; for (const d of [-25, -8]) { g.beginPath(); g.arc(d, -8, 4, .2, Math.PI - .2); g.stroke(); } limb(g, [[-27, 15], [-16, 18], [-5, 14]], 4, RED); g.restore();
+  for (let i = 0; i < 2; i++) { const q = (t * .7 + i * .5) % 1; g.globalAlpha = 1 - q; word(g, 'z', x + 18 + q * 16, y - 26 - q * 26, 20 + i * 5, INK); } g.globalAlpha = 1;
+}
 /* 5. Clean Room: the band only plays if the drums aren't covered in laundry. */
 const cleanroom = G => {
-  const cx = 180, cy = G.H * .62, P = [{ n: 'hat', x: 66, y: cy - 96, r: 46, c: GOLD }, { n: 'crash', x: 294, y: cy - 96, r: 46, c: GOLD }, { n: 'tom', x: 180, y: cy - 62, r: 48, c: PAPER }, { n: 'snare', x: 84, y: cy + 46, r: 54, c: PAPER }, { n: 'floor', x: 276, y: cy + 46, r: 54, c: PAPER }], s = { P, streak: 0, lost: 0 }; let next = .4, fly = [], beat = 0; for (const p of P) p.hit = 0;
+  const cx = 180, cy = G.H * .62, P = [{ n: 'hat', x: 66, y: cy - 96, r: 46, c: GOLD }, { n: 'crash', x: 294, y: cy - 96, r: 46, c: GOLD }, { n: 'tom', x: 180, y: cy - 62, r: 48, c: PAPER }, { n: 'snare', x: 84, y: cy + 46, r: 54, c: PAPER }, { n: 'floor', x: 276, y: cy + 46, r: 54, c: PAPER }], s = { P, streak: 0, lost: 0, woke: 0 }; let nap = 2.2, bark = 0, next = .4, fly = [], beat = 0; for (const p of P) p.hit = 0;
   const SND = [() => G.beep(6000, .06, 'square', 0, 4000, .035), () => G.beep(4200, .5, 'sawtooth', 0, 1200, .04), () => G.beep(230, .2, 'triangle', 0, 110, .22), () => { G.beep(300, .1, 'triangle', 0, 140, .2); G.beep(1800, .09, 'sawtooth', 0, 700, .05); }, () => G.beep(150, .28, 'triangle', 0, 60, .25)];
-  const bang = i => { const p = P[i]; p.hit = 1; SND[i](); if (p.junk) { const quick = p.age < .55; s.streak++; G.add((quick ? 3 : 2) + (s.streak >= 12 ? 1 : 0), p.x, p.y - 50); if (s.streak % 12 === 0) G.pop('SPOTLESS SOLO', 180, G.H * .2); fly.push({ x: p.x, y: p.y, k: p.junk, vx: R(-260, 260), vy: -520, t: 0 }); p.junk = null; } else { s.streak = 0; G.add(-1, p.x, p.y - 50); } };
+  // Sally naps on the kit, and hops to another drum now and then. Wake her three times and the band packs up.
+  const settle = p => { p.sally = R(1.5, 2.4); p.age = 0; p.junk = null; };
+  const wake = p => { p.sally = 0; s.woke++; s.streak = 0; bark = 1; nap = 1.6; G.add(-10, p.x, p.y - 50); G.pop('You woke Sally!', 180, G.H * .3); for (const w of [0, .13]) G.beep(620, .09, 'sawtooth', w, 240, .12); if (s.woke >= 3) G.end('Sally has left the building. So has the band.'); };
+  const bang = i => { const p = P[i]; p.hit = 1; SND[i](); if (p.sally > 0) wake(p); else if (p.junk) { const quick = p.age < .55; s.streak++; G.add((quick ? 3 : 2) + (s.streak >= 12 ? 1 : 0), p.x, p.y - 50); if (s.streak % 12 === 0) G.pop('SPOTLESS SOLO', 180, G.H * .2); fly.push({ x: p.x, y: p.y, k: p.junk, vx: R(-260, 260), vy: -520, t: 0 }); p.junk = null; } else { s.streak = 0; G.add(-1, p.x, p.y - 50); } };
   return { s, bang,
     update(dt) {
-      const gap = Math.max(.3, .78 - G.t * .017); if (G.t > beat * .5) { G.beep(beat % 2 ? 90 : 70, .14, 'sine', 0, 40, .2); beat++; }
-      if ((next -= dt) <= 0) { const free = P.filter(p => !p.junk); if (free.length) { const p = pick(free); p.junk = pick(['sock', 'pants', 'pizza', 'sweater']); p.age = 0; } next = gap; }
+      const gap = Math.max(.26, .66 - G.t * .015); bark = Math.max(0, bark - dt * 2); if (G.t > beat * .5) { G.beep(beat % 2 ? 90 : 70, .14, 'sine', 0, 40, .2); beat++; }
+      if ((next -= dt) <= 0) { const free = P.filter(p => !p.junk && !p.sally); if (free.length) { const p = pick(free); p.junk = pick(['sock', 'pants', 'pizza', 'sweater']); p.age = 0; } next = gap; }
+      if (!P.some(p => p.sally > 0) && (nap -= dt) <= 0) { const free = P.filter(p => !p.junk && !p.sally && !p.hit); if (free.length) { settle(pick(free)); nap = Math.max(.25, 1 - G.t * .03); } }
+      for (const p of P) if (p.sally > 0) { p.age += dt; if ((p.sally -= dt) <= 0) { p.sally = 0; const free = P.filter(q => q !== p && !q.junk && !q.sally && !q.hit); if (!p.hopped && free.length && Math.random() < .5) { const q = pick(free); settle(q); q.hopped = true; G.beep(500, .08, 'sine', 0, 760, .06); } else { G.add(5, p.x, p.y - 40); G.beep(780, .12, 'sine', 0, 980, .06); } p.hopped = false; } }
       for (const p of P) { p.hit = Math.max(0, p.hit - dt * 6); if (p.junk && (p.age += dt) > Math.max(.95, 1.8 - G.t * .03)) { p.junk = null; s.streak = 0; s.lost++; G.add(-1, p.x, p.y - 40); G.pop('Thud', p.x, p.y - 20); G.beep(80, .15, 'sine', 0, 50, .15); } }
       for (const f of fly) { f.t += dt; f.vy += 1500 * dt; f.x += f.vx * dt; f.y += f.vy * dt; } fly = fly.filter(f => f.t < 1.4);
     },
@@ -151,8 +163,10 @@ const cleanroom = G => {
       g.fillStyle = '#e8eef0'; g.fillRect(0, 0, 360, G.H); g.strokeStyle = '#cbd6da'; g.lineWidth = 2; for (let x = 0; x < 360; x += 60) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, G.H); g.stroke(); } for (let y = 0; y < G.H; y += 60) { g.beginPath(); g.moveTo(0, y); g.lineTo(360, y); g.stroke(); }
       lights(g, -10, 370, 60, G.t); word(g, 'CLEAN ROOM', 180, G.H * .19, 42, JADE);
       dot(g, 180, cy + 78, 78, RED, INK, 5); dot(g, 180, cy + 78, 64, PAPER, INK, 3); word(g, 'Clean', 180, cy + 66, 25, INK); word(g, 'Room', 180, cy + 92, 25, INK);
-      for (const [i, p] of P.entries()) { const r = p.r * (1 - p.hit * .1); if (i < 2) { limb(g, [[p.x, p.y], [p.x + (i ? 14 : -14), G.H]], 5, '#9aa7ad'); oval(g, p.x, p.y, r, r * .74, p.c, INK, 4); oval(g, p.x, p.y, r * .55, r * .4, null, '#b27f10', 2); dot(g, p.x, p.y, 6, INK, null); } else { dot(g, p.x, p.y + 7, r, RED, INK, 4); dot(g, p.x, p.y, r, p.c, INK, 4); dot(g, p.x, p.y, r * .7, null, '#d9cfc8', 2); } if (p.junk) junk(g, p.junk, p.x, p.y, Math.sin(G.t * 12) * .08, Math.min(1, p.age * 9)); }
+      for (const [i, p] of P.entries()) { const r = p.r * (1 - p.hit * .1); if (i < 2) { limb(g, [[p.x, p.y], [p.x + (i ? 14 : -14), G.H]], 5, '#9aa7ad'); oval(g, p.x, p.y, r, r * .74, p.c, INK, 4); oval(g, p.x, p.y, r * .55, r * .4, null, '#b27f10', 2); dot(g, p.x, p.y, 6, INK, null); } else { dot(g, p.x, p.y + 7, r, RED, INK, 4); dot(g, p.x, p.y, r, p.c, INK, 4); dot(g, p.x, p.y, r * .7, null, '#d9cfc8', 2); } if (p.junk) junk(g, p.junk, p.x, p.y, Math.sin(G.t * 12) * .08, Math.min(1, p.age * 9)); if (p.sally > 0) napping(g, p.x, p.y, Math.min(1, p.age * 9), G.t); }
       for (const f of fly) junk(g, f.k, f.x, f.y, f.t * 9, 1);
+      if (bark) { g.fillStyle = `rgba(212,42,42,${bark * .3})`; g.fillRect(0, 0, 360, G.H); }
+      for (let i = 0; i < 3; i++) dot(g, 156 + i * 24, G.H - 24, 8, i < 3 - s.woke ? GOLD : 'rgba(0,0,0,.35)', INK, 3); // wake-ups left
     } };
 };
 function junk(g, k, x, y, rot, z) {
@@ -275,7 +289,7 @@ export const SOLO = {
   eggrolls: { make: eggrolls, secs: 30, name: 'Peanut Butter Egg Rolls', tag: 'The Cathay House secret', how: 'Hold to squirt peanut butter while an egg roll is under the nozzle. Let go before it passes. Spills cost you.', max: 500 },
   catman: { make: catman, name: 'Cat Man Live', tag: 'Tonight only, in the lounge', how: 'Tap each string as the note lands on its ring. It keeps getting faster. Miss five notes and the set’s over.', max: 5000 },
   neckbeard: { make: neckbeard, secs: 30, name: 'Neckbeards', tag: 'Christmas photo in thirty seconds', how: 'Drag the razor to shave every neck clean before the family photo. Go around the holly. It’s festive.', max: 6000 },
-  cleanroom: { make: cleanroom, secs: 30, name: 'Clean Room', tag: 'The band. Also an instruction.', how: 'Laundry keeps landing on the drum kit. Hit the drum to knock it off, and don’t hit an empty one.', max: 700 },
+  cleanroom: { make: cleanroom, secs: 30, name: 'Clean Room', tag: 'The band. Also an instruction.', how: 'Laundry keeps landing on the drum kit. Hit the drum to knock it off. But if Sally’s asleep on it, leave her be. Wake her three times and it’s over.', max: 700 },
   bao: { make: bao, secs: 30, name: 'Char Siu Bao', tag: 'Pinch, turn, pinch', how: 'Tap when the fingers reach the gold mark to pinch a pleat. Close the bun, start the next one. It speeds up.', max: 1000 },
   sally: { make: sally, secs: 30, name: 'Shy Sally', tag: 'A very good, very nervous dog', how: 'Hold to creep closer with the treat. When her ears go up, let go. If she catches you moving, she scoots.', max: 300 },
   sidecar: { make: sidecar, secs: 30, name: 'The Sidecar', tag: 'Grandma rides on the right', how: 'Drag to steer. Presents only count if they land in the sidecar, not under the bike. Watch out for potholes.', max: 800 },
