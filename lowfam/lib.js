@@ -5,7 +5,9 @@ export const GAMES = [...Object.keys(SOLO), ...Object.keys(PAIRS), 'told', 'revu
 export function boards({ scores, guesses, claps, met, name, me }) {
   const rows = Object.fromEntries(GAMES.map(g => [g, []])), sum = (list, k) => list.reduce((m, x) => m.set(x[k], [...(m.get(x[k]) || []), x]), new Map());
   for (const s of scores) rows[s.game]?.push({ who: s.b ? [s.a, s.b] : [s.a], score: s.score });
-  const told = new Map(), tell = (id, n) => told.set(id, (told.get(id) || 0) + n); for (const g of guesses) g.right ? tell(g.fan, TOLD.right) : tell(g.author, TOLD.fooled);
+  const told = new Map(), tell = (id, n) => told.set(id, (told.get(id) || 0) + n); for (const g of guesses) if (g.right) tell(g.fan, TOLD.right);
+  // Fooling people pays best, but a secret nobody gets is worth nothing to its author.
+  for (const l of sum(guesses, 'secret').values()) { const wrong = l.filter(g => !g.right).length; if (wrong && wrong < l.length) tell(l[0].author, wrong * TOLD.fooled); }
   for (const [a, score] of told) rows.told.push({ who: [a], score });
   for (const [a, l] of sum(claps, 'dance')) rows.revue.push({ who: [a], score: l.length });
   const out = {}, best = {}, pts = new Map(), add = (id, p) => pts.set(id, (pts.get(id) || 0) + p);

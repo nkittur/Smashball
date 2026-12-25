@@ -1,7 +1,7 @@
 // Column A: two phones on the same game. The server keeps the list of moves; each phone replays it and shows its own half.
-import { beep, tune, confetti } from './fx.js?v=632b5dc857';
-import { PAIRS, FILLINGS, closeness } from './pairs.js?v=632b5dc857';
-import { $, esc, num, board, hooks, openStage, closeStage } from './util.js?v=632b5dc857';
+import { beep, tune, confetti } from './fx.js?v=255aa94878';
+import { PAIRS, FILLINGS, closeness } from './pairs.js?v=255aa94878';
+import { $, esc, num, board, hooks, openStage, closeStage } from './util.js?v=255aa94878';
 
 export function snowman(l) {
   const hat = { top: '<path d="M36 25h28v-19h-28zM28 25h44" fill="#1d1714" stroke="#1d1714" stroke-width="5" stroke-linecap="round"/>', santa: '<path d="M33 25q5-24 26-20l13 11-8 1 3 8z" fill="#d42a2a"/><path d="M32 26h36" stroke-width="7" stroke="#1d1714" stroke-linecap="round"/><path d="M33 26h34" stroke-width="3" stroke="#fff" stroke-linecap="round"/><circle cx="74" cy="17" r="4.500" fill="#fff"/>', none: '<path d="M50 23v-9M50 17l-6-6M50 17l7-5" fill="none"/>' }[l.hat];

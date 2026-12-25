@@ -1,7 +1,7 @@
 // Runs a Column B game: canvas, clock, score, high-score panel.
-import { beep, tune, confetti } from './fx.js?v=632b5dc857';
-import { SOLO } from './solo.js?v=632b5dc857';
-import { $, esc, num, board, hooks, openStage, closeStage } from './util.js?v=632b5dc857';
+import { beep, tune, confetti } from './fx.js?v=255aa94878';
+import { SOLO } from './solo.js?v=255aa94878';
+import { $, esc, num, board, hooks, openStage, closeStage } from './util.js?v=255aa94878';
 
 export function playSolo(key) {
   const def = SOLO[key], { st, signal } = openStage(`<canvas></canvas><div class="hud" hidden><b class="pts">0</b><span class="clock"></span><button class="quit">Quit</button></div><div class="panel" role="dialog" aria-label="${def.name}"></div>`, '#0b3f37', () => { dead = true; playing = false; cancelAnimationFrame(raf); });
