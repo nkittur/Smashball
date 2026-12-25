@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PAIRS, cardFor, cardScore, FINDS, ASKS, WORDS, SONGS } from './public/pairs.js';
+import { boards } from './lib.js';
+const eachSeed = f => { for (let s = 1; s <= 200; s++) f(s * 7717); };
+test('hotline: 8 different snowmen, recipes end in peanut butter, a good team scores', () => eachSeed(seed => {
+  const w = PAIRS.hotline.setup(seed); assert.equal(w.book.length, 8); assert.equal(new Set(w.book.map(b => JSON.stringify(b.look))).size, 8); assert.ok(w.book.every(b => b.recipe.at(-1) === 5 && b.recipe.length >= 3));
+  const ms = w.orders.slice(0, 5).flatMap(o => w.book[o].recipe).map((i, n) => ({ p: 'a', i, t: n * 1000 })); assert.equal(PAIRS.hotline.play(seed, ms, 2e4).score, 50); assert.equal(PAIRS.hotline.play(seed, ms.map(m => ({ ...m, p: 'b' })), 2e4).score, 0); assert.ok(PAIRS.hotline.play(seed, ms, 90000).over); }));
+test('tags: gifts, plain, coal', () => eachSeed(seed => { const g = PAIRS.tags, w = g.setup(seed); assert.equal(new Set(w.words).size, 12); assert.ok(!w.gifts.includes(w.coal));
+  const all = w.gifts.map(i => ({ p: 'b', i, t: 20000 })), s = g.play(seed, all, 21000); assert.ok(s.over); assert.equal(s.score, 110); assert.ok(g.play(seed, [{ p: 'b', i: w.coal, t: 1 }, ...all], 9).score === 0); assert.equal(g.play(seed, [all[0], all[0]], 9).score, 10); }));
+test('sleigh: perfect is 100, only the guesser guesses', () => eachSeed(seed => { const g = PAIRS.sleigh, w = g.setup(seed), ms = w.rounds.flatMap((q, n) => [{ p: q.giver, g: q.spot, t: 1 }, { p: q.giver === 'a' ? 'b' : 'a', g: q.spot, t: 1 }, { p: 'a', n, t: 1 }, { p: 'b', n, t: 1 }]), s = g.play(seed, ms, 5); assert.equal(s.score, 100); assert.ok(s.over); assert.equal(g.play(seed, ms.slice(0, 1), 5).score, 0); }));
+test('peas: matches score, both tapping next only skips once', () => eachSeed(seed => { const g = PAIRS.peas; const ms = [...Array(8).keys()].flatMap(q => [{ p: 'a', i: 1, q, t: 1 }, { p: 'b', i: q % 2, q, t: 1 }, { p: 'a', n: q, t: 1 }, { p: 'b', n: q, t: 1 }]); const s = g.play(seed, ms, 5); assert.equal(s.score, 40); assert.ok(s.over); }));
+test('hum: right answers move on, late guesses for an old song are ignored', () => eachSeed(seed => { const g = PAIRS.hum, w = g.setup(seed), ok = n => w.qs[n].opts.indexOf(w.qs[n].song); assert.ok(w.qs.every(q => new Set(q.opts).size === 6)); const s = g.play(seed, [{ p: 'b', i: ok(0), n: 0, t: 1 }, { p: 'b', i: 0, n: 0, t: 1 }, { p: 'a', skip: 1, n: 1, t: 1 }, { p: 'b', i: ok(2), n: 2, t: 1 }], 5); assert.equal(s.score, 20); assert.equal(s.n, 3); }));
+test('junk moves never crash or score', () => { for (const g of Object.values(PAIRS)) assert.equal(g.play(5, [{ p: 'a', t: 1 }, { p: 'b', t: 1, i: 99 }, { p: 'b', t: 1, g: 1e9 }, { p: 'a', t: 1, n: -4 }], 5).score, 0); });
+test('content has no repeats', () => { for (const l of [FINDS, WORDS, SONGS, ASKS.map(a => a[0])]) assert.equal(new Set(l).size, l.length); assert.ok(ASKS.every(a => new Set(a).size === 5)); });
+test('hunt card', () => { assert.equal(new Set(cardFor(3)).size, 9); assert.equal(cardScore([0, 1, 2]), 25); assert.equal(cardScore([...Array(9).keys()]), 45 + 80); });
+test('boards: partners both earn, ties share, meeting people counts', () => {
+  const r = boards({ scores: [{ game: 'tags', a: 1, b: 2, score: 50 }, { game: 'bao', a: 3, score: 9 }, { game: 'bao', a: 1, score: 9 }, { game: 'tags', a: 1, b: 3, score: 20 }], signs: [{ owner: 1, square: 0, signer: 2 }], claps: [{ dance: 2, fan: 1 }], met: { 1: new Set([2]), 2: new Set([1]) }, name: { 1: 'Al', 2: 'Bo', 3: 'Cy' }, me: 1 });
+  assert.equal(r.boards.tags[0].name, 'Al & Bo'); assert.deepEqual(r.overall.map(p => [p.name, p.score]), [['Al', 32], ['Bo', 22], ['Cy', 19]]); assert.equal(r.points, 32); assert.equal(r.best.tags, 50); });
