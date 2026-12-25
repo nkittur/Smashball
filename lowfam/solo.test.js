@@ -44,3 +44,8 @@ test('Char Siu Bao: 3 pinches, then 4, then 5; each pinch flips the spin; missin
   assert.deepEqual(sizes.slice(0, 6), [3, 3, 4, 4, 4, 5]);
   const l = SOLO.bao.make(G), cur = l.s.cur; let passes = 0, was = false; for (let f = 0; f < 600; f++) { l.update(1 / 60); const near = Math.abs(l.s.gap()) < .3; if (near && !was) passes++; was = near; } assert.ok(passes >= 3 && l.s.cur === cur && l.s.done === 0);
 });
+
+test('Sidecar: every present falls where the sidecar can go', () => {
+  const G = { W: 360, H: 640, t: 0, score: 0, add() {}, pop() {}, beep() {}, end() {} }, m = SOLO.sidecar.make(G); m.key(-99); const lo = m.s.x + m.SX; m.key(99); const hi = m.s.x + m.SX; let n = 0;
+  for (let f = 0; f < 18000; f++) { G.t = f / 60 % 30; m.update(1 / 60); for (const o of m.s.it) if (o.k === 'gift' || o.k === 'gold') { n++; assert.ok(o.x >= lo && o.x <= hi, `present at ${o.x}`); } } assert.ok(n > 1000);
+});

@@ -1,7 +1,7 @@
 // The Four Brothers Revue: dress them, teach them eight moves, put on the show.
-import { beep, confetti } from './fx.js?v=9fff7c92a3';
-import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, box, dot, oval, shape, limb, word, santaHat, lights } from './draw.js?v=9fff7c92a3';
-import { $, esc, hooks, openStage, closeStage } from './util.js?v=9fff7c92a3';
+import { beep, confetti } from './fx.js?v=2ecb5a8153';
+import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, box, dot, oval, shape, limb, word, santaHat, lights } from './draw.js?v=2ecb5a8153';
+import { $, esc, hooks, openStage, closeStage } from './util.js?v=2ecb5a8153';
 
 export const BROS = ['The oldest', 'Number two', 'Number three', 'The baby'];
 export const PARTS = [['Hat', ['Nothing', 'Santa hat', 'Cowboy hat', 'Lampshade', 'Antlers', 'Karate headband', 'Chef’s hat', 'Helmet']], ['Face', ['Clean-shaven', 'Neckbeard', 'Mustache', 'Shades', 'Full beard', 'Cat whiskers']], ['Top', ['Ugly sweater', 'Tuxedo', 'Hawaiian shirt', 'Disco shirt', 'Karate robe', 'Apron', 'Band T-shirt']], ['Bottoms', ['Jeans', 'Bell-bottoms', 'Shorts', 'Tutu', 'Pajamas', 'Leather pants']]];

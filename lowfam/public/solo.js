@@ -1,6 +1,6 @@
 // Column A: the games you play alone. Each make(G) returns { s, draw, update, down?, move?, up?, key? } and talks to the page through G:
 // G.W/G.H (W is always 360), G.t, G.add(points, x, y), G.pop(text, x, y), G.end(message), G.beep(...). No DOM, so tests can play them.
-import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=9fff7c92a3';
+import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=2ecb5a8153';
 
 /* 1. Hai Karate: the aftershave so strong it came with self-defense instructions. */
 const karate = G => {
@@ -240,11 +240,11 @@ const sally = G => {
 /* 8. The Sidecar: presents only count if the sidecar catches them. */
 const sidecar = G => {
   const Y = G.H * .76, s = { x: 150, it: [], lives: 3 }; let next = .3, last = null, hurt = 0, road = 0;
-  const SX = 52; // how far right of the bike the sidecar rides
+  const SX = 52; // how far right of the bike the sidecar rides, so presents never fall further left than it can reach
   return { s, SX, Y,
     update(dt) {
       const v = 210 + G.t * 13; road += v * dt; hurt = Math.max(0, hurt - dt);
-      if ((next -= dt) <= 0) { const bad = Math.random() < .42 + G.t * .006; s.it.push({ x: R(56, 304), y: -40, k: bad ? pick(['hole', 'snowman', 'hole']) : Math.random() < .12 ? 'gold' : 'gift', c: pick([[RED, GOLD], [JADE, PAPER], ['#7b4fa3', GOLD], ['#2f73b8', PAPER]]) }); next = Math.max(.27, .62 - G.t * .012); }
+      if ((next -= dt) <= 0) { const bad = Math.random() < .42 + G.t * .006; s.it.push({ x: R(bad ? 56 : 54 + SX, 304), y: -40, k: bad ? pick(['hole', 'snowman', 'hole']) : Math.random() < .12 ? 'gold' : 'gift', c: pick([[RED, GOLD], [JADE, PAPER], ['#7b4fa3', GOLD], ['#2f73b8', PAPER]]) }); next = Math.max(.27, .62 - G.t * .012); }
       s.it = s.it.filter(o => {
         o.y += v * dt; if (Math.abs(o.y - Y) < 34) {
           const bike = Math.abs(o.x - s.x) < 24, car = Math.abs(o.x - s.x - SX) < 31, bad = o.k === 'hole' || o.k === 'snowman';
