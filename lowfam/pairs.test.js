@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PAIRS, cardFor, cardScore, FINDS, ASKS, WORDS, SONGS } from './public/pairs.js';
+import { PAIRS, PROMPTS, ASKS, WORDS, SONGS } from './public/pairs.js';
 import { boards } from './lib.js';
 const eachSeed = f => { for (let s = 1; s <= 200; s++) f(s * 7717); };
 test('hotline: 8 different snowmen, recipes end in peanut butter, a good team scores', () => eachSeed(seed => {
@@ -12,8 +12,8 @@ test('sleigh: perfect is 100, only the guesser guesses', () => eachSeed(seed => 
 test('peas: matches score, both tapping next only skips once', () => eachSeed(seed => { const g = PAIRS.peas; const ms = [...Array(8).keys()].flatMap(q => [{ p: 'a', i: 1, q, t: 1 }, { p: 'b', i: q % 2, q, t: 1 }, { p: 'a', n: q, t: 1 }, { p: 'b', n: q, t: 1 }]); const s = g.play(seed, ms, 5); assert.equal(s.score, 40); assert.ok(s.over); }));
 test('hum: right answers move on, late guesses for an old song are ignored', () => eachSeed(seed => { const g = PAIRS.hum, w = g.setup(seed), ok = n => w.qs[n].opts.indexOf(w.qs[n].song); assert.ok(w.qs.every(q => new Set(q.opts).size === 6)); const s = g.play(seed, [{ p: 'b', i: ok(0), n: 0, t: 1 }, { p: 'b', i: 0, n: 0, t: 1 }, { p: 'a', skip: 1, n: 1, t: 1 }, { p: 'b', i: ok(2), n: 2, t: 1 }], 5); assert.equal(s.score, 20); assert.equal(s.n, 3); }));
 test('junk moves never crash or score', () => { for (const g of Object.values(PAIRS)) assert.equal(g.play(5, [{ p: 'a', t: 1 }, { p: 'b', t: 1, i: 99 }, { p: 'b', t: 1, g: 1e9 }, { p: 'a', t: 1, n: -4 }], 5).score, 0); });
-test('content has no repeats', () => { for (const l of [FINDS, WORDS, SONGS, ASKS.map(a => a[0])]) assert.equal(new Set(l).size, l.length); assert.ok(ASKS.every(a => new Set(a).size === 5)); });
-test('hunt card', () => { assert.equal(new Set(cardFor(3)).size, 9); assert.equal(cardScore([0, 1, 2]), 25); assert.equal(cardScore([...Array(9).keys()]), 45 + 80); });
-test('boards: partners both earn, ties share, meeting people counts', () => {
-  const r = boards({ scores: [{ game: 'tags', a: 1, b: 2, score: 50 }, { game: 'bao', a: 3, score: 9 }, { game: 'bao', a: 1, score: 9 }, { game: 'tags', a: 1, b: 3, score: 20 }], signs: [{ owner: 1, square: 0, signer: 2 }], claps: [{ dance: 2, fan: 1 }], met: { 1: new Set([2]), 2: new Set([1]) }, name: { 1: 'Al', 2: 'Bo', 3: 'Cy' }, me: 1 });
-  assert.equal(r.boards.tags[0].name, 'Al & Bo'); assert.deepEqual(r.overall.map(p => [p.name, p.score]), [['Al', 32], ['Bo', 22], ['Cy', 19]]); assert.equal(r.points, 32); assert.equal(r.best.tags, 50); });
+test('content has no repeats', () => { for (const l of [PROMPTS, WORDS, SONGS, ASKS.map(a => a[0])]) assert.equal(new Set(l).size, l.length); assert.ok(ASKS.every(a => new Set(a).size === 5)); });
+test('secret prompts', () => { assert.ok(PROMPTS.length >= 12 && new Set(PROMPTS).size === PROMPTS.length); });
+test('boards: partners both earn, ties share, different partners count, secrets score both ways', () => {
+  const r = boards({ scores: [{ game: 'tags', a: 1, b: 2, score: 50 }, { game: 'bao', a: 3, score: 9 }, { game: 'bao', a: 1, score: 9 }, { game: 'tags', a: 1, b: 3, score: 20 }], guesses: [{ secret: 'x', fan: 1, author: 3, right: true }, { secret: 'x', fan: 2, author: 3, right: false }], claps: [{ dance: 2, fan: 1 }], met: { 1: new Set([2]), 2: new Set([1]) }, name: { 1: 'Al', 2: 'Bo', 3: 'Cy' }, me: 1 });
+  assert.equal(r.boards.tags[0].name, 'Al & Bo'); assert.deepEqual(r.overall.map(p => [p.name, p.score]), [['Al', 32], ['Cy', 28], ['Bo', 22]]); assert.equal(r.points, 32); assert.equal(r.best.tags, 50); assert.deepEqual(r.boards.told.map(p => [p.name, p.score]), [['Al', 5], ['Cy', 3]]); });

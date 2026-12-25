@@ -1,10 +1,10 @@
-import { beep, soundOn, setSound, tune } from './fx.js?v=8b2abd9cce';
-import { SOLO } from './solo.js?v=8b2abd9cce';
-import { PAIRS } from './pairs.js?v=8b2abd9cce';
-import { playSolo } from './shell.js?v=8b2abd9cce';
-import { openRoom, inRoom } from './duo.js?v=8b2abd9cce';
-import { stageShow } from './revue.js?v=8b2abd9cce';
-import { $, esc, num, board, hooks, closeStage } from './util.js?v=8b2abd9cce';
+import { beep, soundOn, setSound, tune } from './fx.js?v=23811b6c87';
+import { SOLO } from './solo.js?v=23811b6c87';
+import { PAIRS, PROMPTS } from './pairs.js?v=23811b6c87';
+import { playSolo } from './shell.js?v=23811b6c87';
+import { openRoom, inRoom } from './duo.js?v=23811b6c87';
+import { stageShow } from './revue.js?v=23811b6c87';
+import { $, esc, num, board, hooks, closeStage } from './util.js?v=23811b6c87';
 
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
 const device = localStorage.lfDevice ||= uuid(), main = $('#main'), dlg = $('#dlg');
@@ -23,7 +23,7 @@ Object.assign(hooks, { api, raw, state: () => S, poll, toast, revue: () => revue
 
 function accept(st) {
   S = st; const s = JSON.stringify(st); invite(); if (s === sig) return; sig = s; render();
-  if (!S.me && !dlg.open && !asked) { asked = true; nameSheet(); } if (dlg.open && dlg.dataset.kind === 'pair') folk(); if (dlg.open && dlg.dataset.kind === 'hunt') paintCard();
+  if (!S.me && !dlg.open && !asked) { asked = true; nameSheet(); } if (dlg.open && dlg.dataset.kind === 'pair') folk(); if (dlg.open && dlg.dataset.kind === 'told') paintSecrets();
 }
 function invite() {
   const el = $('#invite'), r = S.room; if (!r || inRoom() === r.id || dismissed === r.id) { el.hidden = true; return; }
@@ -35,17 +35,18 @@ function invite() {
 }
 
 /* ---------- the menu ---------- */
-const COL_A = Object.keys(PAIRS), COL_B = Object.keys(SOLO), NAMES = { hunt: 'Find Someone Who', revue: 'The Four Brothers Revue' };
+const COL_A = Object.keys(PAIRS), COL_B = Object.keys(SOLO), NAMES = { told: 'Now It Can Be Told', revue: 'The Four Brothers Revue' };
 const item = (n, k, name, tag) => { const top = S.boards[k][0], b = S.best[k]; return `<button class="item" data-go="${k}"><i>${n}</i><b>${name}</b><small>${tag}${b ? `. You: ${num(b)}` : ''}</small><em>${top ? `<strong>${num(top.score)}</strong>${esc(top.name)}` : ''}</em></button>`; };
+const teaser = () => { const l = S.secrets.filter(q => !q.by); return l.length ? `<ul class="heard">${l.slice(0, 4).map(q => `<li><small>${esc(q.prompt)}</small>${esc(q.text)}</li>`).join('')}</ul><button class="btn red wide" data-go="told">Guess whose</button>` : `<p>Nobody’s confessed ${S.secrets.length ? 'anything new' : 'yet'}.</p><button class="btn wide" data-go="told">Confess something</button>`; };
 function render() {
-  $('#you').innerHTML = S.me ? `Hi, ${esc(S.me.name)}. Your elf number is <b>${S.me.elf}</b> <button data-name>Change name</button>` : '<button data-name>Tell us your name to play</button>';
-  let n = 0; main.innerHTML = `<section class="sheet"><h2>Column A</h2><p>For two. Grab someone you haven’t talked to yet.</p>${COL_A.map(k => item(++n, k, PAIRS[k].name, PAIRS[k].tag)).join('')}</section>
-  <section class="sheet"><h2>For the whole table</h2><p>These go all night.</p>${item(++n, 'hunt', NAMES.hunt, 'Nine squares. Real conversations.')}${item(++n, 'revue', NAMES.revue, 'Dress them, teach them a dance')}</section>
+  $('#you').innerHTML = S.me ? `Hi, ${esc(S.me.name)}. <button data-name>Change name</button>` : '<button data-name>Tell us your name to play</button>';
+  let n = 0; main.innerHTML = `<section class="sheet"><h2>Column A</h2><p>For two. Grab a sibling, a cousin, whoever’s been quiet.</p>${COL_A.map(k => item(++n, k, PAIRS[k].name, PAIRS[k].tag)).join('')}</section>
+  <section class="sheet"><h2>For the whole table</h2><p>These go all night.</p>${item(++n, 'told', NAMES.told, 'Family secrets. Guess whose')}${item(++n, 'revue', NAMES.revue, 'Dress them, teach them a dance')}</section>
   <section class="sheet tall"><h2>Column B</h2><p>For one. About 30 seconds each.</p>${COL_B.map(k => item(++n, k, SOLO[k].name, SOLO[k].tag)).join('')}</section>
-  <section class="sheet"><h2>House champions</h2>${board(S.overall, S.me ? S.points : undefined, 10, 'Nobody’s on the board yet.')}<p>10 points for first in any game, down to 1 for tenth. Partners both score. Every new person you play with is worth 2 more${S.me ? `, and you’ve met ${S.me.met}` : ''}.</p></section>
-  <section class="sheet"><h2>Heard around the table</h2>${S.heard.length ? `<ul class="heard">${S.heard.map(h => `<li><b>${esc(h.who)}</b> ${esc(h.note)}<small>${esc(h.who)} ${esc(h.find)}</small></li>`).join('')}</ul>` : '<p>Stories from Find Someone Who show up here.</p>'}</section>`;
+  <section class="sheet"><h2>House champions</h2>${board(S.overall, S.me ? S.points : undefined, 10, 'Nobody’s on the board yet.')}<p>10 points for first in any game, down to 1 for tenth. Partners both score. Every different partner is worth 2 more${S.me ? `, and you’ve had ${S.me.met}` : ''}.</p></section>
+  <section class="sheet"><h2>Whose secret is this?</h2>${teaser()}</section>`;
 }
-main.onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; if (!S.me) return nameSheet(); const k = b.dataset.go; if (k in SOLO) playSolo(k); else if (k in PAIRS) pairSheet(k); else if (k === 'hunt') huntSheet(); else revueSheet(); };
+main.onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; if (!S.me) return nameSheet(); const k = b.dataset.go; if (k in SOLO) playSolo(k); else if (k in PAIRS) pairSheet(k); else if (k === 'told') toldSheet(); else revueSheet(); };
 $('#you').onclick = e => { if (e.target.closest('button')) nameSheet(); };
 
 /* ---------- sheets ---------- */
@@ -55,21 +56,35 @@ dlg.addEventListener('close', () => { for (const q of ['#toast', '#invite']) if 
 async function busy(b, f) { b.disabled = true; try { await f(); } catch (e) { toast(e.message); beep(140, .3, 'sawtooth', 0, 80); } finally { b.disabled = false; } }
 function nameSheet() {
   const old = S?.me?.name || ''; sheet('name', `<h2>${old ? 'Change your name' : 'Welcome in'}</h2><p>${old ? 'Your scores come with you.' : 'What does the family call you? You only have to do this once.'}</p><form><label>Your name<input type="text" name="n" maxlength="24" required autocomplete="nickname" value="${esc(old)}"></label><button class="btn red">${old ? 'Save' : 'Seat me'}</button></form>`); const f = $('form', dlg); f.elements.n.focus();
-  f.onsubmit = e => { e.preventDefault(); const name = f.elements.n.value.trim(); if (name) busy($('.btn', f), async () => { await api('join', { name }); dlg.close(); toast(old ? `You’re ${S.me.name} now.` : `Welcome, ${S.me.name}. Your elf number is ${S.me.elf}.`); }); };
+  f.onsubmit = e => { e.preventDefault(); const name = f.elements.n.value.trim(); if (name) busy($('.btn', f), async () => { await api('join', { name }); dlg.close(); toast(old ? `You’re ${S.me.name} now.` : `Welcome, ${S.me.name}.`); }); };
 }
 function pairSheet(k) {
   const d = PAIRS[k]; sheet('pair', `<h2>${d.name}</h2><p>${d.how}</p><h3>Who’s your partner?</h3><button class="btn red" data-any>Surprise me</button><ul class="folk"></ul><h3>Best teams</h3>${board(S.boards[k], S.best[k])}`); dlg.dataset.game = k; folk();
   const ask = (b, to) => busy(b, async () => { const j = await raw('invite', { game: k, to }); dlg.close(); openRoom(j.room); }); $('[data-any]', dlg).onclick = e => ask(e.target); $('.folk', dlg).onclick = e => { const b = e.target.closest('[data-p]'); if (b) ask(b, +b.dataset.p); };
 }
 function folk() {
-  const l = S.players.filter(p => p.id !== S.me?.id).sort((a, b) => b.here - a.here || a.met - b.met || a.name.localeCompare(b.name)), html = l.length ? l.map(p => `<li><button data-p="${p.id}" class="${p.here ? 'here' : ''}" ${p.busy ? 'disabled' : ''}><i></i><span>${esc(p.name)}</span><small>${p.busy ? 'Playing now' : !p.here ? 'App closed. Go get them' : p.met ? 'Ready' : 'Ready, and new to you'}</small></button></li>`).join('') : '<li>You’re the first one here. Tap “Get people in” at the bottom of the menu.</li>';
+  const l = S.players.filter(p => p.id !== S.me?.id).sort((a, b) => b.here - a.here || a.met - b.met || a.name.localeCompare(b.name)), html = l.length ? l.map(p => `<li><button data-p="${p.id}" class="${p.here ? 'here' : ''}" ${p.busy ? 'disabled' : ''}><i></i><span>${esc(p.name)}</span><small>${p.busy ? 'Playing now' : !p.here ? 'App closed. Go get them' : p.met ? 'Ready' : 'Ready, not played yet'}</small></button></li>`).join('') : '<li>You’re the first one here. Tap “Get people in” at the bottom of the menu.</li>';
   const el = $('.folk', dlg); if (el && el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
 }
-function huntSheet() { sheet('hunt', `<h2>${NAMES.hunt}</h2><p>Ask around. When you find someone who fits a square, get the story and their <b>elf number</b> (it’s at the top of their screen). Each person can sign twice. Squares are 5 points, and three in a row is 10 more.</p><div class="card"></div><p>Your elf number is <b>${S.me.elf}</b>. Give it to anyone who asks nicely.</p><h3>Best cards</h3>${board(S.boards.hunt, S.best.hunt || 0)}`); paintCard(); $('.card', dlg).onclick = e => { const b = e.target.closest('[data-sq]'); if (b) signSheet(+b.dataset.sq); }; }
-function paintCard() { const el = $('.card', dlg), html = S.card.map((c, i) => `<button data-sq="${i}" class="${c.by ? 'got' : ''}">${c.by ? `<b>${esc(c.by)}</b>` : ''}${esc(c.find)}</button>`).join(''); if (el && el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } }
-function signSheet(i) {
-  const c = S.card[i]; sheet('sign', `<h2>Someone who ${esc(c.find)}</h2>${c.by ? `<p>Signed by <b>${esc(c.by)}</b>${c.note ? `: ${esc(c.note)}` : ''}. You can still swap in someone else.</p>` : '<p>Found them? Hand over the phone or type it yourself.</p>'}<form><label>Their elf number<input type="text" name="elf" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" required autocomplete="off" placeholder="3 digits"></label><label>The story, in one line (optional)<input type="text" name="note" maxlength="120" autocomplete="off" placeholder="It was 1974 and the brakes were gone"></label><p>Stories go up on the menu for everyone, so ask first.</p><button class="btn red">Sign the square</button></form><button class="link" data-back>Back to the card</button>`);
-  const f = $('form', dlg); f.onsubmit = e => { e.preventDefault(); busy($('.btn', f), async () => { const j = await api('sign', { square: i, elf: f.elements.elf.value, note: f.elements.note.value }); tune([523, 659, 784], .1); huntSheet(); toast(`Signed by ${j.by}.`); }); }; $('[data-back]', dlg).onclick = huntSheet;
+function toldSheet() {
+  sheet('told', `<h2>${NAMES.told}</h2><p>You’ve known each other forever. So tell us something nobody here knows. It goes up without your name, and everyone guesses whose it is.</p><p><b>5 points</b> for each right guess, and <b>3 points</b> every time someone gets yours wrong.</p><button class="btn red" data-tell>Confess something</button><div class="secrets"></div><h3>Best detectives and liars</h3>${board(S.boards.told, S.best.told || 0)}`);
+  paintSecrets(); $('.dlg', dlg).onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('tell' in b.dataset) tellSheet(); else if (b.dataset.secret) guessSheet(b.dataset.secret); else if (b.dataset.untell && confirm('Take this one down? Any points from it go too.')) busy(b, () => api('untell', { id: b.dataset.untell })); };
+}
+const fooled = q => q.guesses ? `${q.guesses - q.fooled} of ${q.guesses} got it right` : 'No guesses yet';
+function paintSecrets() {
+  const el = $('.secrets', dlg), row = (q, end) => `<li><small>${esc(q.prompt)}</small>${esc(q.text)}${end}</li>`, open = S.secrets.filter(q => !q.by), mine = S.secrets.filter(q => q.mine), done = S.secrets.filter(q => q.right !== null);
+  const html = `<h3>Whose is it?</h3>${open.length ? `<ul class="heard">${open.map(q => row(q, `<button class="btn" data-secret="${q.id}">Guess who</button>`)).join('')}</ul>` : `<p>${done.length ? 'You’ve guessed them all.' : 'No secrets up yet. Somebody has to go first.'}</p>`}${mine.length ? `<h3>Yours</h3><ul class="heard">${mine.map(q => row(q, `<small>${fooled(q)}. <button class="link" data-untell="${q.id}">Take it down</button></small>`)).join('')}</ul>` : ''}${done.length ? `<h3>Out in the open</h3><ul class="heard">${done.map(q => row(q, `<small><b>${esc(q.by)}</b>. You ${q.right ? 'knew it' : 'got it wrong'}. ${fooled(q)}.</small>`)).join('')}</ul>` : ''}`;
+  if (el && el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+}
+function tellSheet() {
+  let at = Math.floor(Math.random() * (PROMPTS.length - 1)); sheet('tell', `<h2>Confess something</h2><p class="ask"></p><button class="btn" data-other type="button">Ask me something else</button><form><label>Your answer<input type="text" name="t" maxlength="160" required autocomplete="off"></label><p>Don’t give yourself away. Your name shows only to people after they’ve guessed.</p><button class="btn red">Put it up</button></form><button class="link" data-back>Back</button>`);
+  const show = () => { $('.ask', dlg).textContent = PROMPTS[at]; }, f = $('form', dlg); show(); $('[data-other]', dlg).onclick = () => { at = (at + 1) % PROMPTS.length; show(); }; $('[data-back]', dlg).onclick = toldSheet;
+  f.onsubmit = e => { e.preventDefault(); busy($('.btn', f), async () => { await api('tell', { prompt: at, text: f.elements.t.value }); tune([523, 659, 784], .1); toldSheet(); toast('It’s up. Act natural.'); }); };
+}
+function guessSheet(id) {
+  const q = S.secrets.find(q => q.id === id); if (!q) return toldSheet(); const who = S.players.filter(p => p.id !== S.me.id);
+  sheet('guess', `<h2>Whose is it?</h2><p>${esc(q.prompt)}</p><p class="ask">${esc(q.text)}</p><p>One guess, and it counts.</p><div class="chips who">${who.map(p => `<button data-who="${p.id}">${esc(p.name)}</button>`).join('')}</div><button class="link" data-back>Back</button>`); $('[data-back]', dlg).onclick = toldSheet;
+  $('.who', dlg).onclick = e => { const b = e.target.closest('[data-who]'); if (!b) return; busy(b, async () => { await api('guess', { id, who: +b.dataset.who }); const r = S.secrets.find(q => q.id === id); if (!r) return toldSheet(); tune(r.right ? [523, 659, 784, 1047] : [330, 262], .12); sheet('reveal', `<h2>${r.right ? `Yes, it was ${esc(r.by)}!` : `Nope. It was ${esc(r.by)}!`}</h2><p>“${esc(r.text)}”</p><p>${r.right ? '5 points for you.' : `3 points for ${esc(r.by)}.`} ${fooled(r)} so far.</p><p><b>Now go get the whole story.</b></p><button class="btn red" data-next>Next secret</button>`); $('[data-next]', dlg).onclick = () => { const n = S.secrets.find(q => !q.by); if (n) guessSheet(n.id); else toldSheet(); }; }); };
 }
 function revueSheet() {
   sheet('revue', `<h2>${NAMES.revue}</h2><p>Four brothers. Eight beats. Dress them, choreograph them, and put on a show. The most claps wins.</p><button class="btn red" data-make>${S.dances.some(d => d.mine) ? 'Change your act' : 'Stage your act'}</button><h3>Now playing</h3>${S.dances.length ? S.dances.map(d => `<div class="act"><b>${esc(d.title)}</b><span>Staged by ${esc(d.by)}. ${d.claps} ${d.claps === 1 ? 'clap' : 'claps'}.</span><button class="btn" data-watch="${d.id}">Watch</button></div>`).join('') : '<p>The stage is empty.</p>'}`);

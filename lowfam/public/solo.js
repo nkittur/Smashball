@@ -1,6 +1,6 @@
 // Column A: the games you play alone. Each make(G) returns { s, draw, update, down?, move?, up?, key? } and talks to the page through G:
 // G.W/G.H (W is always 360), G.t, G.add(points, x, y), G.pop(text, x, y), G.end(message), G.beep(...). No DOM, so tests can play them.
-import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=8b2abd9cce';
+import { TAU, INK, RED, PAPER, JADE, GOLD, PINK, SKIN, WOOD, R, pick, clamp, dist, box, dot, oval, shape, limb, word, santaHat, present, snow, lights } from './draw.js?v=23811b6c87';
 
 /* 1. Hai Karate: the aftershave so strong it came with self-defense instructions. */
 const karate = G => {
@@ -191,7 +191,7 @@ const bao = G => {
   return { s,
     update(dt) { pin = Math.max(0, pin - dt * 6); bad = Math.max(0, bad - dt * 3); out = Math.max(0, out - dt * 2.5); s.a += s.dir * dt * s.speed(); },
     down() {
-      if (G.t - last < .12) return; const d = Math.abs(gap()); if (d > s.win()) { bad = 1; s.slips++; G.add(-1, cx, cy - 20); G.beep(120, .15, 'sawtooth', 0, 80, .05); return; }
+      if (G.t - last < .07) return; const d = Math.abs(gap()); if (d > s.win()) { bad = 1; s.slips++; G.add(-1, cx, cy - 20); G.beep(120, .15, 'sawtooth', 0, 80, .05); return; }
       const neat = d < PERFECT, pts = neat ? 5 : 1 + Math.round(3 * (1 - (d - PERFECT) / (s.win() - PERFECT))); if (neat) s.sharp++; last = G.t; pin = 1; s.m[s.cur].on = true; s.dir *= -1; G.add(pts, cx + 78, cy - r + 6); if (neat) G.pop('Perfect', cx, cy); G.beep(neat ? 740 : 560, .1, 'sine', 0, neat ? 900 : 600, .14);
       const left = s.m.filter(o => !o.on); if (left.length) { // you can't see it coming, so it never starts right next to your fingers
         const away = o => turn(-s.dir * (o.a + s.a + Math.PI / 2)), far = left.filter(o => away(o) > 1.5); s.cur = s.m.indexOf(far.length ? pick(far) : left.reduce((p, o) => away(o) > away(p) ? o : p)); return; }

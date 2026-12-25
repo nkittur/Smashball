@@ -29,13 +29,18 @@ create table if not exists low_rooms (
   started timestamptz
 );
 create index if not exists low_rooms_people on low_rooms (a, b);
-create table if not exists low_signs (
-  owner int not null references low_players(id) on delete cascade,
-  square int not null check (square between 0 and 8),
-  signer int not null references low_players(id) on delete cascade,
-  note text not null default '' check (char_length(note) <= 120),
-  at timestamptz not null default now(),
-  primary key (owner, square)
+create table if not exists low_secrets (
+  id uuid primary key default gen_random_uuid(),
+  player int not null references low_players(id) on delete cascade,
+  prompt int not null check (prompt >= 0),
+  text text not null check (char_length(text) between 1 and 160),
+  at timestamptz not null default now()
+);
+create table if not exists low_guesses (
+  secret uuid not null references low_secrets(id) on delete cascade,
+  fan int not null references low_players(id) on delete cascade,
+  who int not null references low_players(id) on delete cascade,
+  primary key (secret, fan)
 );
 create table if not exists low_dances (
   player int primary key references low_players(id) on delete cascade,
@@ -54,7 +59,7 @@ create or replace function low_move(room uuid, who text, ms jsonb) returns setof
   where r.id = room and r.status = 'playing' and jsonb_array_length(r.moves) < 600 returning r.*;
 $$;
 -- Only the server may touch these. RLS on with no policies means locked.
-do $$ declare t text; begin foreach t in array array['low_players','low_scores','low_rooms','low_signs','low_dances','low_claps'] loop
+do $$ declare t text; begin foreach t in array array['low_players','low_scores','low_rooms','low_secrets','low_guesses','low_dances','low_claps'] loop
   execute format('alter table %I enable row level security', t); execute format('revoke all on %I from anon, authenticated', t); execute format('grant all on %I to service_role', t); end loop; end $$;
 revoke all on function low_move(uuid, text, jsonb) from public, anon, authenticated; grant execute on function low_move(uuid, text, jsonb) to service_role;
 notify pgrst, 'reload schema';

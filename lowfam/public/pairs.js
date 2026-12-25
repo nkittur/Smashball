@@ -81,8 +81,7 @@ const HUM = {
 
 export const PAIRS = { hotline: HOT, tags: TAGS, sleigh: SLEIGH, peas: PEAS, hum: HUM };
 
-/* ---- Find Someone Who: the whole-table hunt ---- */
-export const FINDS = ['has ridden in a sidecar', 'has been in a band, or almost', 'can fold a bao', 'has worked in a restaurant', 'would eat peanut butter in an egg roll', 'was embarrassed by a parent’s car', 'has grown a regrettable beard', 'owned too much cologne', 'can play a real song on guitar', 'has won a dance contest, or lost one badly', 'has a dog who hides from people', 'has broken a bone', 'has regifted something', 'can say “Merry Christmas” in another language', 'has slept in a van', 'has met someone famous', 'has a hidden talent', 'has gotten a terrible haircut', 'knows a karate move', 'has cried at a commercial', 'got lost on a trip', 'has a nickname from childhood', 'can cook something from memory', 'has done karaoke sober', 'has lived somewhere surprising', 'has a scar with a story', 'remembers their first job fondly', 'has pulled off a good prank'];
-export const cardFor = seed => shuffle([...FINDS.keys()], rng(seed)).slice(0, 9);
-export const ROWS = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
-export const cardScore = squares => { const has = new Set(squares); return has.size * 5 + ROWS.filter(r => r.every(i => has.has(i))).length * 10; };
+/* ---- Now It Can Be Told: the whole-table game ---- */
+// Now It Can Be Told: prompts for people who already know everything about each other. Or think they do.
+export const PROMPTS = ['Something I broke and let someone else take the blame for', 'What I really thought about being seen in the camper van', 'Something I did at Cathay House that nobody caught', 'A present I pretended to like', 'Something I was secretly jealous of', 'Something I borrowed and never gave back', 'Something I was scared of and never told anyone', 'What I did when the grown-ups were out', 'Something nice one of you did that I never thanked you for', 'A lie I’ve kept going for years', 'What I secretly wanted to be', 'Something I saw and pretended I didn’t', 'A family rule I never followed', 'The real story of a haircut, a beard or a cologne', 'Something I’m proud of that I never mentioned', 'Anything else you all don’t know'];
+export const TOLD = { right: 5, fooled: 3, max: 3 }; // points for a right guess, points when someone guesses yours wrong, secrets each

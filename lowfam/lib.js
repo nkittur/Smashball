@@ -1,11 +1,12 @@
 import { SOLO } from './public/solo.js';
-import { PAIRS, cardScore } from './public/pairs.js';
-export const GAMES = [...Object.keys(SOLO), ...Object.keys(PAIRS), 'hunt', 'revue'];
+import { PAIRS, TOLD } from './public/pairs.js';
+export const GAMES = [...Object.keys(SOLO), ...Object.keys(PAIRS), 'told', 'revue'];
 // Every board plus the overall one. 10 points for first in a game down to 1 for tenth, partners both get them, and 2 for each different person you've played with.
-export function boards({ scores, signs, claps, met, name, me }) {
+export function boards({ scores, guesses, claps, met, name, me }) {
   const rows = Object.fromEntries(GAMES.map(g => [g, []])), sum = (list, k) => list.reduce((m, x) => m.set(x[k], [...(m.get(x[k]) || []), x]), new Map());
   for (const s of scores) rows[s.game]?.push({ who: s.b ? [s.a, s.b] : [s.a], score: s.score });
-  for (const [a, l] of sum(signs, 'owner')) rows.hunt.push({ who: [a], score: cardScore(l.map(s => s.square)) });
+  const told = new Map(), tell = (id, n) => told.set(id, (told.get(id) || 0) + n); for (const g of guesses) g.right ? tell(g.fan, TOLD.right) : tell(g.author, TOLD.fooled);
+  for (const [a, score] of told) rows.told.push({ who: [a], score });
   for (const [a, l] of sum(claps, 'dance')) rows.revue.push({ who: [a], score: l.length });
   const out = {}, best = {}, pts = new Map(), add = (id, p) => pts.set(id, (pts.get(id) || 0) + p);
   for (const g of GAMES) {

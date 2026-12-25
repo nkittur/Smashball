@@ -1,6 +1,6 @@
 import { timingSafeEqual, createHash, randomInt } from 'node:crypto';
 import { SOLO } from '../public/solo.js';
-import { PAIRS, cardFor, cardScore, FINDS } from '../public/pairs.js';
+import { PAIRS, PROMPTS, TOLD } from '../public/pairs.js';
 import { boards } from '../lib.js';
 
 const KEY = process.env.SUPABASE_SERVICE_KEY, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,21 +27,21 @@ async function saveScore(game, a, b, score) {
   await db(`low_scores?game=eq.${game}&who=eq.${who}&score=lt.${score}`, { method: 'PATCH', body: row });
 }
 async function state(me) {
-  const [players, scores, rooms, signs, dances, claps] = await Promise.all([
+  const [players, scores, rooms, secrets, guessed, dances, claps] = await Promise.all([
     db('low_players?select=id,name,seen&order=name'), db('low_scores?select=game,a,b,score,at&order=score.desc,at&limit=3000'), db('low_rooms?select=id,game,a,b,status,made,started,score&order=made.desc&limit=2000'),
-    db('low_signs?select=owner,square,signer,note,at&order=at.desc&limit=2000'), db('low_dances?select=player,title,data&order=at.desc&limit=200'), db('low_claps?select=dance,fan&limit=5000')]);
+    db('low_secrets?select=id,player,prompt,text&order=at.desc&limit=300'), db('low_guesses?select=secret,fan,who&limit=5000'), db('low_dances?select=player,title,data&order=at.desc&limit=200'), db('low_claps?select=dance,fan&limit=5000')]);
   const name = Object.fromEntries(players.map(p => [p.id, p.name])), now = Date.now(), inRoom = new Set(rooms.filter(r => r.status === 'playing' && live(r)).flatMap(r => [r.a, r.b]));
   const met = {}, meet = (a, b) => { (met[a] ||= new Set()).add(b); (met[b] ||= new Set()).add(a); };
-  for (const r of rooms) if (r.status === 'done') meet(r.a, r.b); for (const s of signs) meet(s.owner, s.signer);
+  for (const r of rooms) if (r.status === 'done') meet(r.a, r.b);
   const mine = me && rooms.find(r => (r.a === me.id || r.b === me.id) && live(r)), brief = r => ({ id: r.id, game: r.game, status: r.status, mine: r.a === me.id, with: name[r.a === me.id ? r.b : r.a] });
-  const card = me && cardFor(me.id * 7919);
+  const author = Object.fromEntries(secrets.map(s => [s.id, s.player])), guesses = guessed.filter(g => author[g.secret]).map(g => ({ ...g, author: author[g.secret], right: g.who === author[g.secret] }));
   return {
-    me: me && { id: me.id, name: me.name, elf: me.elf, met: met[me.id]?.size || 0 },
+    me: me && { id: me.id, name: me.name, met: met[me.id]?.size || 0 },
     players: players.map(p => ({ id: p.id, name: p.name, here: now - Date.parse(p.seen) < HERE_MS, busy: inRoom.has(p.id), met: !!me && !!met[me.id]?.has(p.id) })),
-    ...boards({ scores, signs, claps, met, name, me: me?.id }),
+    ...boards({ scores, guesses, claps, met, name, me: me?.id }),
     room: mine ? brief(mine) : null,
-    card: me ? card.map((f, i) => { const s = signs.find(s => s.owner === me.id && s.square === i); return { find: FINDS[f], by: s ? name[s.signer] : null, note: s?.note || '' }; }) : null,
-    heard: signs.filter(s => s.note).slice(0, 12).map(s => ({ who: name[s.signer], find: FINDS[cardFor(s.owner * 7919)[s.square]], note: s.note })),
+    // The author's name only leaves the server once you've guessed, or if it's yours.
+    secrets: secrets.map(s => { const all = guesses.filter(g => g.secret === s.id), g = me && all.find(g => g.fan === me.id), mine = s.player === me?.id, open = mine || !!g; return { id: s.id, prompt: PROMPTS[s.prompt], text: s.text, mine, by: open ? name[s.player] : null, right: g ? g.right : null, guesses: all.length, fooled: open ? all.filter(g => !g.right).length : null }; }),
     dances: dances.map(d => ({ id: d.player, by: name[d.player], title: d.title, data: d.data, claps: claps.filter(c => c.dance === d.player).length, clapped: !!me && claps.some(c => c.dance === d.player && c.fan === me.id), mine: d.player === me?.id })).sort((a, b) => b.claps - a.claps),
   };
 }
@@ -107,13 +107,19 @@ const actions = {
     if (!r.next) { const [n] = await startRoom(r.game, r.b, r.a); const won = await db(`low_rooms?id=eq.${r.id}&next=is.null`, { method: 'PATCH', body: { next: n.id }, prefer: 'return=representation' }); if (won.length) return view(n, me); await db(`low_rooms?id=eq.${n.id}`, { method: 'DELETE' }); }
     return view(await roomFor((await roomFor(r.id, me)).next, me), me);
   },
-  async sign(b, me) {
-    need(me); if (!Number.isInteger(b.square) || b.square < 0 || b.square > 8) throw new Oops(400, 'No such square.');
-    const [s] = await db(`low_players?elf=eq.${Number.parseInt(b.elf) || 0}&select=id,name`); if (!s) throw new Oops(404, 'Nobody has that elf number. Ask them to check.');
-    if (s.id === me.id) throw new Oops(409, 'That’s your own number. Nice try.');
-    if ((await db(`low_signs?owner=eq.${me.id}&signer=eq.${s.id}&square=neq.${b.square}&select=square`)).length >= 2) throw new Oops(409, `${s.name} has signed twice already. Meet someone new.`);
-    await db('low_signs?on_conflict=owner,square', { method: 'POST', body: { owner: me.id, square: b.square, signer: s.id, note: text(b.note, 120), at: new Date().toISOString() }, prefer: 'resolution=merge-duplicates,return=minimal' });
-    return { by: s.name };
+  async tell(b, me) {
+    need(me); const t = text(b.text, 160); if (!t) throw new Oops(400, 'You have to actually tell us.'); if (!Number.isInteger(b.prompt) || !PROMPTS[b.prompt]) throw new Oops(400, 'Pick what it’s about first.');
+    if ((await db(`low_secrets?player=eq.${me.id}&select=id`)).length >= TOLD.max) throw new Oops(409, `That’s ${TOLD.max} secrets already. Take one down first.`);
+    await db('low_secrets', { method: 'POST', body: { player: me.id, prompt: b.prompt, text: t }, prefer: 'return=minimal' });
+  },
+  async untell(b, me) { need(me); if (!UUID.test(b.id || '')) throw new Oops(400, 'No such secret.'); await db(`low_secrets?id=eq.${b.id}&player=eq.${me.id}`, { method: 'DELETE' }); },
+  // One guess each, and it counts.
+  async guess(b, me) {
+    need(me); if (!UUID.test(b.id || '') || !Number.isInteger(b.who)) throw new Oops(400, 'Pick somebody.');
+    const [[s], players] = await Promise.all([db(`low_secrets?id=eq.${b.id}&select=player`), db('low_players?select=id')]); if (!s) throw new Oops(404, 'That secret was taken back.');
+    if (s.player === me.id) throw new Oops(400, 'That one’s yours. Act natural.'); if (players.length < 3) throw new Oops(409, 'Wait until a few more people are in. It’s too easy right now.');
+    if (b.who === me.id || !players.some(p => p.id === b.who)) throw new Oops(400, 'Pick somebody else.');
+    if (!(await db('low_guesses?on_conflict=secret,fan', { method: 'POST', body: { secret: b.id, fan: me.id, who: b.who }, prefer: 'resolution=ignore-duplicates,return=representation' })).length) throw new Oops(409, 'You already guessed that one.');
   },
   async dance(b, me) {
     need(me); const title = text(b.title, 40), d = b.data; if (!title) throw new Oops(400, 'Every act needs a name.');
